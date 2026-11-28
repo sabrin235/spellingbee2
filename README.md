@@ -5,7 +5,7 @@ A no-install spelling practice and competition app for the Thanksgiving Weekend 
 ## Run it
 
 1. Apply [`supabase/migrations/20261128000000_wordwell_app_state.sql`](./supabase/migrations/20261128000000_wordwell_app_state.sql) in the Supabase SQL Editor.
-2. Create the first account using **Create a student account**. Confirm its email if Supabase requests it.
+2. Create the first account using **Create a student account**. Confirm its email if Supabase requests it. If an earlier confirmation link is broken or expired, use **Resend confirmation email** and open the newest message.
 3. In the Supabase SQL Editor, promote that account to the initial admin by replacing the email below and running:
 
    ```sql
@@ -39,7 +39,7 @@ The Supabase URL and publishable key are configured in `supabase-config.js`. A p
 
 ## Hosted test site
 
-The app is published from the main branch root at https://sabrin235.github.io/spellingbee2/. It will connect to the shared Supabase workspace configured in `supabase-config.js`.
+The app is published from the `main` branch root at <https://sabrin235.github.io/spellingbee2/>. It connects to the shared Supabase workspace configured in `supabase-config.js`.
 
 ## Implemented challenge requirements
 

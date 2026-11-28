@@ -24,6 +24,7 @@ const palettes = {
   purple: ["#eee8f5", "#806a9e"], yellow: ["#f5efdc", "#9d8750"],
   green: ["#e5f0e6", "#64856a"]
 };
+const AUTH_REDIRECT_URL = "https://sabrin235.github.io/spellingbee2/";
 
 function freshState() {
   return {
@@ -221,6 +222,9 @@ async function signIn(email, password) {
   } catch (error) {
     console.error("Could not sign in to Wordwell.", error);
     $("#login-error").textContent = error.message || "Sign-in failed. Check your email and password.";
+    if (error.code === "email_not_confirmed" || /email not confirmed/i.test(error.message || "")) {
+      $("#resend-confirmation").classList.remove("hidden");
+    }
     currentUser = null;
     databaseReady = false;
   }
@@ -231,18 +235,43 @@ async function signUp(email, password, displayName) {
     const { data, error } = await supabaseClient.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { display_name: displayName.trim() } }
+      options: {
+        data: { display_name: displayName.trim() },
+        emailRedirectTo: AUTH_REDIRECT_URL
+      }
     });
     if (error) throw error;
     if (!data.session) {
       $("#login-error").textContent = "Check your email to confirm the new student account, then sign in.";
+      $("#resend-confirmation").classList.remove("hidden");
       return;
     }
+    $("#resend-confirmation").classList.add("hidden");
     await loadAuthenticatedUser(data.user);
     showToast("Student account created. An administrator can assign its role and participant profile.");
   } catch (error) {
     console.error("Could not create the Wordwell account.", error);
     $("#login-error").textContent = error.message || "Account creation failed.";
+  }
+}
+
+async function resendConfirmation() {
+  const email = $("#login-email").value.trim();
+  if (!email) {
+    $("#login-error").textContent = "Enter your email address to resend the confirmation link.";
+    return;
+  }
+  try {
+    const { error } = await supabaseClient.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: AUTH_REDIRECT_URL }
+    });
+    if (error) throw error;
+    $("#login-error").textContent = "A new confirmation email was sent. Open the newest email and use its link.";
+  } catch (error) {
+    console.error("Could not resend the Wordwell confirmation email.", error);
+    $("#login-error").textContent = error.message || "Could not resend the confirmation email.";
   }
 }
 
@@ -1015,6 +1044,7 @@ $("#toggle-signup").addEventListener("click", () => {
   $("#login-error").textContent = "";
   (signUpMode ? $("#signup-name") : $("#login-email")).focus();
 });
+$("#resend-confirmation").addEventListener("click", resendConfirmation);
 $("#sidebar-logout").addEventListener("click", signOut);
 $("#top-logout").addEventListener("click", signOut);
 
