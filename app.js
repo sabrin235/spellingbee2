@@ -76,6 +76,20 @@ function setDatabaseStatus(message, failed = false) {
   indicator.classList.toggle("error", failed);
 }
 
+function renderCurrentDate() {
+  const now = new Date();
+  const dateElement = $("#current-date");
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  dateElement.dateTime = `${now.getFullYear()}-${month}-${day}`;
+  dateElement.textContent = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric"
+  }).format(now).toUpperCase();
+}
+
 function isValidState(value) {
   return value && Array.isArray(value.participants) && Array.isArray(value.words) &&
     Array.isArray(value.practiceSessions);
@@ -1061,4 +1075,6 @@ resendConfirmationButton.addEventListener("click", resendConfirmation);
 $("#sidebar-logout").addEventListener("click", signOut);
 $("#top-logout").addEventListener("click", signOut);
 
+renderCurrentDate();
+setInterval(renderCurrentDate, 60_000);
 initializeDatabase();
