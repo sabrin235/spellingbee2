@@ -54,6 +54,7 @@ let toastTimer;
 let confirmationAction = null;
 let pendingVoiceListener = null;
 let pendingVoiceTimeout = null;
+let skipWordInProgress = false;
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const resendConfirmationButton = (() => {
@@ -781,15 +782,16 @@ async function nextWord() {
   const word = pickWords(competition.difficulty, 1, competition.usedWordIds)[0];
   if (!word) {
     competition.currentWordId = null;
-    if (!await persist()) return;
+    if (!await persist()) return null;
     renderCompetition();
-    return;
+    return false;
   }
   competition.currentWordId = word.id;
   competition.usedWordIds.push(word.id);
-  if (!await persist()) return;
+  if (!await persist()) return null;
   renderCompetition();
   speakWord(word.spelling);
+  return true;
 }
 
 async function startCompetition() {
@@ -868,6 +870,36 @@ async function reuseWordsForCompetition() {
   showToast("Word reuse override logged in competition history.");
 }
 
+async function skipCompetitionWord() {
+  if (!requireRole(["admin", "organizer", "judge"])) return;
+  if (skipWordInProgress) return;
+  const competition = state.competition;
+  const entry = currentEntry();
+  const word = state.words.find(item => item.id === competition?.currentWordId);
+  if (!competition || competition.status !== "live" || !entry || !word) {
+    return showToast("There is no current word to skip.");
+  }
+
+  skipWordInProgress = true;
+  try {
+    competition.attempts.push({
+      id: `SKIP-${Date.now()}`, type: "word-skip", participantId: entry.participantId,
+      participantName: state.participants.find(person => person.id === entry.participantId)?.name || entry.participantId,
+      wordId: word.id, word: word.spelling, round: competition.round, correct: null,
+      sequence: competition.attempts.length + 1, date: new Date().toISOString()
+    });
+    competition.currentWordId = null;
+    const replacementReady = await nextWord();
+    if (replacementReady === true) {
+      showToast("Skipped word logged. A replacement is ready for the same speller.");
+    } else if (replacementReady === false) {
+      showToast("Skipped word logged. No unused words remain; reuse a word or end the competition safely.");
+    }
+  } finally {
+    skipWordInProgress = false;
+  }
+}
+
 function requestCompetitionEnd() {
   if (!requireRole(["admin", "organizer", "judge"])) return;
   const competition = state.competition;
@@ -922,6 +954,7 @@ function renderCompetition() {
     root.innerHTML = renderLiveCompetition(competition);
     $("#judge-correct")?.addEventListener("click", () => recordCompetitionResult(true));
     $("#judge-incorrect")?.addEventListener("click", () => recordCompetitionResult(false));
+    $("#skip-word")?.addEventListener("click", skipCompetitionWord);
     $("#hear-competition-word")?.addEventListener("click", () => {
       const word = state.words.find(item => item.id === competition.currentWordId);
       if (word) speakWord(word.spelling);
@@ -950,14 +983,14 @@ function renderCompetitionSetup() {
       </form>
     </section>
     <aside class="panel rules-card"><span class="rule-number">01</span><h2>Rules everyone can count on.</h2><p>These competition rules are set before play starts and remain visible to the judge.</p>
-      <ul><li>One incorrect answer eliminates a speller.</li><li>Every active speller gets one turn per round, in roster order.</li><li>Words never repeat unless the judge logs a deliberate override.</li><li>The last remaining speller earns 1st place; there is no extra final word.</li><li>2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination.</li></ul>
+      <ul><li>One incorrect answer eliminates a speller.</li><li>Every active speller gets one turn per round, in roster order.</li><li>A skipped word is logged and replaced for the same speller without penalty.</li><li>Words never repeat unless the judge logs a deliberate override.</li><li>The last remaining speller earns 1st place; there is no extra final word.</li><li>2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination.</li></ul>
     </aside>
   </div>`;
 }
 
 function renderReadyCompetition(competition) {
   return `<section class="panel setup-card"><div class="live-top"><div><span class="eyebrow">READY TO BEGIN</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p>${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · ${competition.entries.length} spellers</p></div><span class="round-chip">NOT STARTED</span></div>
-    <div class="rules-card" style="margin:15px 0;padding:16px"><strong style="font-size:10px">Documented rules</strong><ul><li>One miss eliminates. Spellers take one turn each round.</li><li>The last remaining speller earns 1st place; no extra final word is asked.</li><li>2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination.</li><li>No repeated words; a deliberate reuse requires a logged judge override.</li></ul></div>
+    <div class="rules-card" style="margin:15px 0;padding:16px"><strong style="font-size:10px">Documented rules</strong><ul><li>One miss eliminates. Spellers take one turn each round.</li><li>A skipped word is logged and replaced for the same speller without penalty.</li><li>The last remaining speller earns 1st place; no extra final word is asked.</li><li>2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination.</li><li>No repeated words; a deliberate reuse requires a logged judge override.</li></ul></div>
     <div class="roster-list">${competition.entries.map(entry => { const person = state.participants.find(item => item.id === entry.participantId); return person ? `<div class="roster-row">${avatar(person)}<strong>${escapeHtml(person.name)}</strong><span>Grade ${escapeHtml(person.grade)}</span></div>` : ""; }).join("")}</div>
     <div style="display:flex;gap:8px;margin-top:18px"><button class="primary-button" id="begin-competition">Start competition <span>→</span></button>${["admin", "organizer"].includes(currentUser?.role) ? `<button class="secondary-button" id="new-competition">Cancel</button>` : ""}</div></section>`;
 }
@@ -966,20 +999,27 @@ function renderLiveCompetition(competition) {
   const entry = currentEntry();
   const person = entry && state.participants.find(item => item.id === entry.participantId);
   const word = state.words.find(item => item.id === competition.currentWordId);
-  const attempt = competition.attempts.find(item => item.round === competition.round && item.participantId === entry?.participantId);
+  const attempt = competition.attempts.find(item =>
+    item.round === competition.round && item.participantId === entry?.participantId &&
+    (item.correct === true || item.correct === false)
+  );
   const needsNextWord = !word && !attempt;
   const wordPanel = word
-    ? `<div class="judge-word"><div class="word-label">CURRENT WORD · JUDGE ONLY</div><div class="word-display">${escapeHtml(word.spelling)}</div><p>Pronounce the word for the speller. Record their official answer once. The spelling is shown here for the judge, not in the student practice view.</p><div class="judge-controls"><button id="hear-competition-word" class="secondary-button" type="button">🔊 Hear word aloud</button></div><div class="judge-controls"><button id="judge-correct" class="primary-button correct-button">✓ Correct</button><button id="judge-incorrect" class="primary-button incorrect-button">✕ Incorrect</button></div></div>`
+    ? `<div class="judge-word"><div class="word-label">CURRENT WORD · JUDGE ONLY</div><div class="word-display">${escapeHtml(word.spelling)}</div><p>Pronounce the word for the speller. If needed, skip it for a replacement without penalty. The spelling is shown here for the judge, not in the student practice view.</p><div class="judge-controls"><button id="hear-competition-word" class="secondary-button" type="button">🔊 Hear word aloud</button><button id="skip-word" class="secondary-button" type="button">Skip word (no penalty)</button></div><div class="judge-controls"><button id="judge-correct" class="primary-button correct-button">✓ Correct</button><button id="judge-incorrect" class="primary-button incorrect-button">✕ Incorrect</button></div></div>`
     : needsNextWord ? `<div class="exhausted-box"><strong>Word pool exhausted</strong>There are no unused ${escapeHtml(competition.difficulty)} words left. The judge may explicitly reuse a word (logged in history) or safely end without a winner.<div class="judge-controls"><button class="secondary-button" id="reuse-word">Log a word reuse</button><button class="secondary-button" id="end-without-winner">End without winner</button></div></div>` : "";
   const standings = getCompetitionStandings(competition).map(item => {
     const participant = state.participants.find(candidate => candidate.id === item.participantId);
     return participant ? `<div class="standing-row ${competition.entries.find(entryItem => entryItem.participantId === item.participantId)?.status !== "active" ? "eliminated" : ""}">${avatar(participant)}<strong>${placeLabel(item.place)} · ${escapeHtml(item.participantName)}</strong><small>${item.mistakes} ${item.mistakes === 1 ? "mistake" : "mistakes"} · ${item.correct} correct</small></div>` : "";
   }).join("");
-  const attempts = competition.attempts.slice().reverse().slice(0, 8).map(item =>
-    item.type === "word-pool-override"
-      ? `<div class="attempt-row"><span>Judge override</span><small>R${item.round} · Reused ${escapeHtml(item.word)}</small><span class="result-mark">↻</span></div>`
-      : `<div class="attempt-row"><span>${escapeHtml(item.participantName)}</span><small>R${item.round} · ${escapeHtml(item.word)}</small><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "✓" : "✕"}</span></div>`
-  ).join("") || `<div class="attempt-row">No answers recorded yet.</div>`;
+  const attempts = competition.attempts.slice().reverse().slice(0, 8).map(item => {
+    if (item.type === "word-pool-override") {
+      return `<div class="attempt-row"><span>Judge override</span><small>R${item.round} · Reused ${escapeHtml(item.word)}</small><span class="result-mark">↻</span></div>`;
+    }
+    if (item.type === "word-skip") {
+      return `<div class="attempt-row"><span>${escapeHtml(item.participantName)}</span><small>R${item.round} · Skipped ${escapeHtml(item.word)}</small><span class="result-mark">Skipped</span></div>`;
+    }
+    return `<div class="attempt-row"><span>${escapeHtml(item.participantName)}</span><small>R${item.round} · ${escapeHtml(item.word)}</small><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "✓" : "✕"}</span></div>`;
+  }).join("") || `<div class="attempt-row">No answers recorded yet.</div>`;
   return `<section class="panel competition-live"><div class="live-top"><div><span class="eyebrow">LIVE COMPETITION</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><div class="competition-meta">${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · One miss eliminates</div></div><span class="round-chip">ROUND ${competition.round}</span></div>
     <div class="turn-banner">${person ? `<div><small>UP NOW · PRONOUNCE FOR THE SPELLER</small><strong>${escapeHtml(person.name)}</strong></div>${avatar(person)}` : `<div><small>NO ACTIVE SPELLERS</small><strong>Competition complete</strong></div>`}</div>
     ${wordPanel}
@@ -995,11 +1035,15 @@ function renderCompletedCompetition(competition) {
   const placementRows = placements.slice(0, 3).map(item =>
     `<tr><td>${placeLabel(item.place)} place</td><td>${escapeHtml(item.participantName)}</td><td>${item.mistakes}</td><td>${item.correct}</td></tr>`
   ).join("");
-  const rows = competition.attempts.map(item =>
-    item.type === "word-pool-override"
-      ? `<tr><td>Judge override</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td>Word reuse logged</td></tr>`
-      : `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "Correct" : "Incorrect"}</span></td></tr>`
-  ).join("");
+  const rows = competition.attempts.map(item => {
+    if (item.type === "word-pool-override") {
+      return `<tr><td>Judge override</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td>Word reuse logged</td></tr>`;
+    }
+    if (item.type === "word-skip") {
+      return `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td>Skipped · no penalty</td></tr>`;
+    }
+    return `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "Correct" : "Incorrect"}</span></td></tr>`;
+  }).join("");
   return `<section class="panel results-card"><div class="live-top"><div><span class="eyebrow">COMPETITION RESULTS</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p class="competition-meta">${escapeHtml(competition.grade)} · ${new Date(competition.createdAt).toLocaleDateString()}</p></div><span class="round-chip">COMPLETE</span></div>
     ${competition.winnerId ? `<p class="competition-resolution">${escapeHtml(competition.resolution)}</p>` : `<div class="exhausted-box"><strong>No winner declared</strong>${escapeHtml(competition.resolution || "Competition ended early.")}</div>`}
     <div class="panel-heading" style="margin:18px 0 10px"><div><h2>Final placements</h2><p>Fewest mistakes first; ties are broken by correct answers and then later elimination.</p></div></div>

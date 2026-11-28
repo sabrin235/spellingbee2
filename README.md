@@ -56,9 +56,9 @@ The app is published from the `main` branch root at <https://sabrin235.github.io
 
 ## Competition rules and word-pool safety
 
-The rules are shown before the bee starts: at least two spellers are required; one incorrect answer eliminates a speller; active participants take one turn per round in roster order; play ends immediately when one speller remains. The last speller earns 1st place, and the next two places are ranked by fewest mistakes, then most correct answers, then later elimination. No extra final word is asked. Competition answers are displayed only in the organizer/judge interface.
+The rules are shown before the bee starts: at least two spellers are required; one incorrect answer eliminates a speller; active participants take one turn per round in roster order; play ends immediately when one speller remains. The last speller earns 1st place, and the next two places are ranked by fewest mistakes, then most correct answers, then later elimination. No extra final word is asked. Judges can skip an unsuitable word; the skipped word is logged, and the same speller receives a replacement without penalty. Competition answers are displayed only in the organizer/judge interface.
 
-The app selects unused words from the configured difficulty and does not silently repeat them. If that pool is exhausted, the judge may explicitly log a word-reuse override or end the competition without a winner. Attempts, including logged override events, are retained in the competition record.
+The app selects unused words from the configured difficulty and does not silently repeat them. If that pool is exhausted, the judge may explicitly log a word-reuse override or end the competition without a winner. Answers, skipped words, and logged reuse overrides are retained in the competition record.
 
 ## Technology and privacy
 
