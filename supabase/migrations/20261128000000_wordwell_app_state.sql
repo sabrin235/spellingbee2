@@ -262,11 +262,18 @@ values (
   'workspace',
   '{
     "participants": [
+      {"id":"WW-101","name":"Mina Lopez","grade":"1","color":"coral"},
+      {"id":"WW-202","name":"Theo Park","grade":"2","color":"blue"},
+      {"id":"WW-303","name":"Zara Shah","grade":"3","color":"purple"},
+      {"id":"WW-404","name":"Liam Reed","grade":"4","color":"yellow"},
       {"id":"WW-104","name":"Avery Brooks","grade":"5","color":"coral"},
       {"id":"WW-208","name":"Kai Bennett","grade":"6","color":"blue"},
       {"id":"WW-316","name":"Mila Chen","grade":"7","color":"purple"},
       {"id":"WW-421","name":"Noah Rivera","grade":"8","color":"yellow"},
-      {"id":"WW-537","name":"Sofia Patel","grade":"9","color":"green"}
+      {"id":"WW-537","name":"Sofia Patel","grade":"9","color":"green"},
+      {"id":"WW-1010","name":"Ethan Cole","grade":"10","color":"coral"},
+      {"id":"WW-1111","name":"Ruby Chen","grade":"11","color":"blue"},
+      {"id":"WW-1212","name":"Owen Ali","grade":"12","color":"purple"}
     ],
     "words": [
       {"id":"W-1","spelling":"calendar","grade":4,"difficulty":"easy"},
