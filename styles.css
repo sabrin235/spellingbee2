@@ -194,6 +194,8 @@ input:focus, select:focus { border-color: #77a486; box-shadow: 0 0 0 3px #77a486
 .account-role-control { display: flex; align-items: center; gap: 8px; min-width: 245px; }
 .account-role-control select { flex: 1; width: auto; min-width: 105px; height: 36px; }
 .account-role-control button { min-height: 36px; padding: 0 11px; white-space: nowrap; }
+.student-account-actions { display: flex; align-items: center; gap: 8px; }
+.student-account-actions button { min-height: 32px; padding: 0 10px; }
 .word-bank-layout { display: grid; grid-template-columns: minmax(230px, .7fr) minmax(0, 1.3fr); gap: 13px; align-items: start; }
 .word-form-panel, .word-bank-panel { padding: 18px; }
 .word-form-panel h2 { margin: 9px 0 5px; font: 700 16px "Manrope", sans-serif; }

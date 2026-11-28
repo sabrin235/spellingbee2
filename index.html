@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=admin-role-management-1">
+    <link rel="stylesheet" href="styles.css?v=student-roster-1">
   </head>
   <body>
     <section class="login-screen" id="login-screen">
@@ -57,7 +57,7 @@
           <button class="nav-item active" data-view="overview" data-roles="admin,organizer,judge,student"><span class="nav-icon">⌂</span> Overview</button>
           <button class="nav-item" data-view="practice" data-roles="admin,student"><span class="nav-icon">✳</span> Practice <span class="nav-badge">01</span></button>
           <button class="nav-item" data-view="competition" data-roles="admin,organizer,judge"><span class="nav-icon">♧</span> Competition</button>
-          <button class="nav-item" data-view="participants" data-roles="admin,organizer"><span class="nav-icon">♙</span> Participants</button>
+          <button class="nav-item" data-view="participants" data-roles="admin,organizer,judge"><span class="nav-icon">♙</span> Participants</button>
           <button class="nav-item" data-view="words" data-roles="admin,organizer"><span class="nav-icon">▤</span> Words</button>
           <button class="nav-item" data-view="accounts" data-roles="admin"><span class="nav-icon">⚙</span> User roles</button>
         </nav>
@@ -145,7 +145,7 @@
               <div id="recent-practice" class="recent-empty"><span class="empty-icon">✳</span><div><strong>Your story starts here</strong><span>Finish a practice session and it will show up here.</span></div></div>
             </section>
             <section class="panel roster-panel" data-roles="admin,organizer,judge">
-              <div class="panel-heading"><div><h2>Spellers</h2><p>Your demo roster.</p></div><button class="text-button" data-go="participants" data-roles="admin,organizer">See all <span>→</span></button></div>
+              <div class="panel-heading"><div><h2>Spellers</h2><p>Your demo roster.</p></div><button class="text-button" data-go="participants" data-roles="admin,organizer,judge">See all <span>→</span></button></div>
               <div id="roster-preview" class="roster-list"></div>
             </section>
           </div>
@@ -182,13 +182,21 @@
         <section class="view" id="view-participants">
           <div class="page-title-row">
             <div><div class="eyebrow"><span class="sparkle">✦</span> YOUR COMMUNITY</div><h1>Meet the spellers.</h1><p class="lead">A little encouragement can take you a long way.</p></div>
-            <button class="primary-button compact" id="open-add-participant">＋ Add a speller</button>
+            <button class="primary-button compact" id="open-add-participant" data-roles="admin,organizer">＋ Add a speller</button>
           </div>
           <div class="panel participants-panel">
-            <div class="panel-heading"><div><h2>Participant roster</h2><p>Fictional demo profiles. No personal details needed.</p></div><span id="participant-count-chip" class="count-chip">5 spellers</span></div>
+            <div class="panel-heading"><div><h2>Participant roster</h2><p>Spellers available for practice and competitions.</p></div><span id="participant-count-chip" class="count-chip">5 spellers</span></div>
             <div class="table-wrap"><table><thead><tr><th>SPELLER</th><th>GRADE</th><th>UNIQUE ID</th><th>STATUS</th><th data-roles="admin,organizer">ACTIONS</th></tr></thead><tbody id="participant-table"></tbody></table></div>
           </div>
-          <div class="privacy-note"><span>♡</span><div><strong>Privacy first</strong><p>Wordwell keeps your demo data in this browser only. We never ask for birthdays, addresses, or real student information.</p></div></div>
+          <div class="panel participants-panel student-accounts-panel">
+            <div class="panel-heading">
+              <div><h2>Signed-in students</h2><p>Student accounts that have signed in are visible to staff.</p></div>
+              <div class="student-account-actions"><span id="signed-in-student-count" class="count-chip">0 students</span><button class="secondary-button" id="refresh-student-list" type="button">Refresh</button></div>
+            </div>
+            <p id="student-account-status" class="account-status" role="status">Open this page to load signed-in students.</p>
+            <div class="table-wrap"><table><thead><tr><th>STUDENT</th><th>ROSTER ID</th></tr></thead><tbody id="signed-in-student-table"></tbody></table></div>
+          </div>
+          <div class="privacy-note"><span>♡</span><div><strong>Privacy first</strong><p>Signed-in students are shown by display name and roster link only; their email addresses are not displayed here.</p></div></div>
         </section>
 
         <section class="view" id="view-words">
@@ -261,6 +269,6 @@
     </dialog>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="app.js?v=admin-role-management-1"></script>
+    <script src="app.js?v=student-roster-1"></script>
   </body>
 </html>

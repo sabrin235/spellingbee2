@@ -51,6 +51,7 @@ let practiceRun = null;
 let currentUser = null;
 let signUpMode = false;
 let adminAccounts = [];
+let signedInStudents = [];
 let toastTimer;
 let confirmationAction = null;
 let pendingVoiceListener = null;
@@ -199,7 +200,7 @@ function canAccessView(view) {
     overview: ["admin", "organizer", "judge", "student"],
     practice: ["admin", "student"],
     competition: ["admin", "organizer", "judge"],
-    participants: ["admin", "organizer"],
+    participants: ["admin", "organizer", "judge"],
     words: ["admin", "organizer"],
     accounts: ["admin"]
   };
@@ -283,7 +284,7 @@ async function signUp(email, password, displayName) {
     }
     resendConfirmationButton.classList.add("hidden");
     await loadAuthenticatedUser(data.user);
-    showToast("Student account created. An administrator can assign its role and participant profile.");
+    showToast("Student account created. Staff can see you in Participants; ask an admin to link your roster profile for practice.");
   } catch (error) {
     console.error("Could not create the Wordwell account.", error);
     $("#login-error").textContent = error.message || "Account creation failed.";
@@ -426,7 +427,10 @@ function navigate(view) {
   const labels = { overview: "Overview", practice: "Practice", competition: "Competition", participants: "Participants", words: "Words", accounts: "User roles" };
   $("#breadcrumb-current").textContent = labels[view];
   if (view === "competition") renderCompetition();
-  if (view === "participants") renderParticipants();
+  if (view === "participants") {
+    renderParticipants();
+    loadSignedInStudents();
+  }
   if (view === "words") renderWords();
   if (view === "accounts") loadAdminAccounts();
   if (view === "practice") renderPracticeView();
@@ -465,6 +469,47 @@ function renderParticipants() {
       : "";
     return `<tr><td><div class="person-cell">${avatar(person)}${escapeHtml(person.name)}</div></td><td>Grade ${escapeHtml(person.grade)}</td><td class="id-cell">${escapeHtml(person.id)}</td><td><span class="status-pill">${label}</span></td>${actions}</tr>`;
   }).join("");
+}
+
+async function loadSignedInStudents() {
+  if (!requireRole(["admin", "organizer", "judge"])) return;
+  signedInStudents = [];
+  $("#signed-in-student-count").textContent = "0 students";
+  $("#signed-in-student-table").innerHTML = "";
+  $("#student-account-status").textContent = "Loading signed-in students…";
+  const { data, error } = await supabaseClient.rpc("wordwell_staff_list_signed_in_students");
+  if (error) {
+    console.error("Could not load signed-in Wordwell students.", error);
+    $("#student-account-status").textContent = "Could not load signed-in students.";
+    showToast(error.message || "Could not load signed-in students. Try again.");
+    return;
+  }
+  if (!Array.isArray(data) || data.some(student =>
+    !student || typeof student.display_name !== "string" ||
+    (student.participant_id !== null && typeof student.participant_id !== "string")
+  )) {
+    console.error("The signed-in student response was invalid.", data);
+    $("#student-account-status").textContent = "Could not load signed-in students.";
+    showToast("The signed-in student list response was invalid. Try again.");
+    return;
+  }
+  signedInStudents = data;
+  renderSignedInStudents();
+}
+
+function renderSignedInStudents() {
+  $("#signed-in-student-count").textContent =
+    `${signedInStudents.length} student${signedInStudents.length === 1 ? "" : "s"}`;
+  $("#student-account-status").textContent =
+    "Only student accounts that have signed in are listed. Email addresses are not shown.";
+  $("#signed-in-student-table").innerHTML = signedInStudents.map(student => `
+    <tr>
+      <td>${escapeHtml(student.display_name || "Student")}</td>
+      <td>${student.participant_id
+        ? escapeHtml(student.participant_id)
+        : `<span class="status-pill">Not linked</span>`}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="2" class="word-empty">No students have signed in yet.</td></tr>`;
 }
 
 function renderWords() {
@@ -1196,6 +1241,7 @@ $("#word-table").addEventListener("click", event => {
   if (button) removeWord(button.dataset.removeWord);
 });
 $("#refresh-account-list").addEventListener("click", loadAdminAccounts);
+$("#refresh-student-list").addEventListener("click", loadSignedInStudents);
 $("#account-table").addEventListener("click", event => {
   const button = event.target.closest("[data-save-account-role]");
   if (button) requestAdminAccountRoleChange(button);
