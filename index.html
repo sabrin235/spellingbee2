@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=words-20261127">
+    <link rel="stylesheet" href="styles.css?v=admin-role-management-1">
   </head>
   <body>
     <section class="login-screen" id="login-screen">
@@ -59,6 +59,7 @@
           <button class="nav-item" data-view="competition" data-roles="admin,organizer,judge"><span class="nav-icon">♧</span> Competition</button>
           <button class="nav-item" data-view="participants" data-roles="admin,organizer"><span class="nav-icon">♙</span> Participants</button>
           <button class="nav-item" data-view="words" data-roles="admin,organizer"><span class="nav-icon">▤</span> Words</button>
+          <button class="nav-item" data-view="accounts" data-roles="admin"><span class="nav-icon">⚙</span> User roles</button>
         </nav>
         <div class="sidebar-bottom">
           <div class="sidebar-note">
@@ -217,6 +218,19 @@
           </div>
         </section>
 
+        <section class="view" id="view-accounts">
+          <div class="page-title-row">
+            <div><div class="eyebrow"><span class="sparkle">✦</span> ADMINISTRATION</div><h1>Manage user roles.</h1><p class="lead">Choose whether each account is a student, organizer, judge, or admin.</p></div>
+            <button class="secondary-button" id="refresh-account-list" type="button">Refresh accounts</button>
+          </div>
+          <section class="panel participants-panel account-panel">
+            <div class="panel-heading"><div><h2>Accounts</h2><p>Role changes apply the next time a user signs in.</p></div><span id="account-count-chip" class="count-chip">0 accounts</span></div>
+            <p id="account-status" class="account-status" role="status">Loading accounts…</p>
+            <div class="table-wrap"><table><thead><tr><th>EMAIL</th><th>DISPLAY NAME</th><th>ROLE</th></tr></thead><tbody id="account-table"></tbody></table></div>
+          </section>
+          <div class="privacy-note"><span>!</span><div><strong>Protect admin access</strong><p>Only grant admin to trusted people. Your current admin account cannot change its own role here, and the last admin cannot be removed.</p></div></div>
+        </section>
+
         <section class="view" id="view-competition">
           <div class="page-title-row">
             <div><div class="eyebrow"><span class="sparkle">✦</span> THE BIG MOMENT</div><h1>Competition day.</h1><p class="lead">Fair turns, clear rules, and a little bit of brave.</p></div>
@@ -247,6 +261,6 @@
     </dialog>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="app.js?v=competition-word-skip-1"></script>
+    <script src="app.js?v=admin-role-management-1"></script>
   </body>
 </html>

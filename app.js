@@ -50,6 +50,7 @@ let activeView = "overview";
 let practiceRun = null;
 let currentUser = null;
 let signUpMode = false;
+let adminAccounts = [];
 let toastTimer;
 let confirmationAction = null;
 let pendingVoiceListener = null;
@@ -199,7 +200,8 @@ function canAccessView(view) {
     practice: ["admin", "student"],
     competition: ["admin", "organizer", "judge"],
     participants: ["admin", "organizer"],
-    words: ["admin", "organizer"]
+    words: ["admin", "organizer"],
+    accounts: ["admin"]
   };
   return Boolean(currentUser && allowedRoles[view]?.includes(currentUser.role));
 }
@@ -421,11 +423,12 @@ function navigate(view) {
   activeView = view;
   $$(".view").forEach(section => section.classList.toggle("active", section.id === `view-${view}`));
   $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === view));
-  const labels = { overview: "Overview", practice: "Practice", competition: "Competition", participants: "Participants", words: "Words" };
+  const labels = { overview: "Overview", practice: "Practice", competition: "Competition", participants: "Participants", words: "Words", accounts: "User roles" };
   $("#breadcrumb-current").textContent = labels[view];
   if (view === "competition") renderCompetition();
   if (view === "participants") renderParticipants();
   if (view === "words") renderWords();
+  if (view === "accounts") loadAdminAccounts();
   if (view === "practice") renderPracticeView();
 }
 
@@ -481,6 +484,97 @@ function renderWords() {
       <td><button class="remove-button" type="button" data-remove-word="${escapeHtml(word.id)}"${competitionLive ? " disabled" : ""}>Remove</button></td>
     </tr>
   `).join("") || `<tr><td colspan="4" class="word-empty">No words yet. Add a word to enable practice and competitions.</td></tr>`;
+}
+
+async function loadAdminAccounts() {
+  if (!requireRole(["admin"])) return;
+  $("#account-status").textContent = "Loading accounts…";
+  const { data, error } = await supabaseClient.rpc("wordwell_admin_list_users");
+  if (error) {
+    console.error("Could not load Wordwell accounts.", error);
+    $("#account-status").textContent = "Could not load accounts.";
+    showToast(error.message || "Could not load accounts. Try again.");
+    return;
+  }
+  if (!Array.isArray(data)) {
+    console.error("The account list response was invalid.", data);
+    $("#account-status").textContent = "Could not load accounts.";
+    showToast("The account list response was invalid. Try again.");
+    return;
+  }
+  adminAccounts = data;
+  renderAdminAccounts();
+}
+
+function renderAdminAccounts() {
+  const roles = [
+    ["student", "Student"],
+    ["organizer", "Organizer"],
+    ["judge", "Judge"],
+    ["admin", "Admin"]
+  ];
+  $("#account-count-chip").textContent = `${adminAccounts.length} account${adminAccounts.length === 1 ? "" : "s"}`;
+  $("#account-status").textContent = "Role changes take effect after the user signs out and back in.";
+  $("#account-table").innerHTML = adminAccounts.map(account => {
+    const isCurrentAccount = account.user_id === currentUser?.id;
+    const roleControl = isCurrentAccount
+      ? `<span class="status-pill">Current admin account</span>`
+      : `<div class="account-role-control"><select data-account-role aria-label="Role for ${escapeHtml(account.email)}">${roles.map(([role, label]) =>
+        `<option value="${role}"${account.role === role ? " selected" : ""}>${label}</option>`
+      ).join("")}</select><button class="secondary-button" type="button" data-save-account-role="${escapeHtml(account.user_id)}">Save role</button></div>`;
+    return `<tr><td>${escapeHtml(account.email || "No email address")}</td><td>${escapeHtml(account.display_name || "—")}</td><td>${roleControl}</td></tr>`;
+  }).join("") || `<tr><td colspan="3" class="word-empty">No accounts found.</td></tr>`;
+}
+
+function requestAdminAccountRoleChange(button) {
+  if (!requireRole(["admin"])) return;
+  const account = adminAccounts.find(item => item.user_id === button.dataset.saveAccountRole);
+  const selectedRole = button.closest("tr")?.querySelector("[data-account-role]")?.value;
+  const roleLabels = { admin: "Admin", organizer: "Organizer", judge: "Judge", student: "Student" };
+  if (!account || !roleLabels[selectedRole]) return showToast("Refresh the account list and try again.");
+  if (account.user_id === currentUser.id) return showToast("You cannot change your own admin role here.");
+  if (selectedRole === account.role) return showToast("Choose a different role before saving.");
+  requestConfirmation(
+    selectedRole === "admin" ? "Grant admin access?" : "Change this account's role?",
+    `Set ${account.email} to ${roleLabels[selectedRole]}? They must sign out and back in for the change to take effect.`,
+    "Update role",
+    () => saveAdminAccountRole(account.user_id, selectedRole)
+  );
+}
+
+async function saveAdminAccountRole(userId, role) {
+  if (!requireRole(["admin"])) return;
+  const account = adminAccounts.find(item => item.user_id === userId);
+  if (!account) return showToast("Refresh the account list and try again.");
+  const button = $(`[data-save-account-role="${userId}"]`);
+  const select = button?.closest("tr")?.querySelector("[data-account-role]");
+  if (!button || !select) return showToast("Refresh the account list and try again.");
+  button.disabled = true;
+  select.disabled = true;
+  const { data, error } = await supabaseClient.rpc("wordwell_admin_set_user_role", {
+    p_user_id: userId,
+    p_role: role
+  });
+  if (error) {
+    console.error("Could not change the Wordwell account role.", error);
+    button.disabled = false;
+    select.disabled = false;
+    showToast(error.message || "Could not change the account role. Try again.");
+    return;
+  }
+  const updatedAccount = Array.isArray(data) && data.length === 1 && data[0].user_id === userId
+    ? data[0]
+    : null;
+  if (!updatedAccount || updatedAccount.role !== role) {
+    console.error("The account role update response was invalid.", data);
+    await loadAdminAccounts();
+    showToast("Could not verify the role update. Check the refreshed account list.");
+    return;
+  }
+  account.role = updatedAccount.role;
+  renderAdminAccounts();
+  const roleLabel = { admin: "Admin", organizer: "Organizer", judge: "Judge", student: "Student" }[account.role];
+  showToast(`${account.email} is now ${roleLabel}. They must sign out and back in.`);
 }
 
 function canEditWordBank() {
@@ -1100,6 +1194,11 @@ $("#word-form").addEventListener("submit", addWord);
 $("#word-table").addEventListener("click", event => {
   const button = event.target.closest("[data-remove-word]");
   if (button) removeWord(button.dataset.removeWord);
+});
+$("#refresh-account-list").addEventListener("click", loadAdminAccounts);
+$("#account-table").addEventListener("click", event => {
+  const button = event.target.closest("[data-save-account-role]");
+  if (button) requestAdminAccountRoleChange(button);
 });
 $("#confirmation-cancel").addEventListener("click", () => {
   confirmationAction = null;
