@@ -39,7 +39,7 @@ The Supabase URL and publishable key are configured in `supabase-config.js`. A p
 
 ## Hosted test site
 
-Configure GitHub Pages for this repository after pushing the files. It will connect to the shared Supabase workspace configured in `supabase-config.js`.
+The app is published from the main branch root at https://sabrin235.github.io/spellingbee2/. It will connect to the shared Supabase workspace configured in `supabase-config.js`.
 
 ## Implemented challenge requirements
 
