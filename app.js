@@ -1,0 +1,902 @@
+const STORAGE_KEY = "wordwell-spelling-studio-v1";
+const MIN_COMPETITION_PARTICIPANTS = 2;
+const DEMO_ACCOUNTS = {
+  admin: { email: "admin@wordwell.demo", password: "admin123", name: "Alex Morgan", label: "Administrator" },
+  organizer: { email: "organizer@wordwell.demo", password: "organize123", name: "Jordan Williams", label: "Organizer" },
+  judge: { email: "judge@wordwell.demo", password: "judge123", name: "Casey Taylor", label: "Judge" },
+  student: { email: "student@wordwell.demo", password: "student123", name: "Avery Brooks", label: "Student", participantId: "WW-104" }
+};
+
+const demoParticipants = [
+  { id: "WW-104", name: "Avery Brooks", grade: "5", color: "coral" },
+  { id: "WW-208", name: "Kai Bennett", grade: "6", color: "blue" },
+  { id: "WW-316", name: "Mila Chen", grade: "7", color: "purple" },
+  { id: "WW-421", name: "Noah Rivera", grade: "8", color: "yellow" },
+  { id: "WW-537", name: "Sofia Patel", grade: "9", color: "green" }
+];
+
+const wordBank = [
+  ["calendar", 4, "easy"], ["journey", 4, "easy"], ["whisper", 4, "easy"], ["favorite", 4, "easy"],
+  ["mountain", 5, "easy"], ["library", 5, "easy"], ["picnic", 5, "easy"], ["blanket", 5, "easy"],
+  ["sunshine", 5, "easy"], ["discover", 5, "easy"], ["adventure", 6, "easy"], ["remember", 6, "easy"],
+  ["neighbor", 6, "medium"], ["beautiful", 6, "medium"], ["different", 6, "medium"], ["curiosity", 6, "medium"],
+  ["necessary", 6, "medium"], ["mischievous", 7, "medium"], ["environment", 7, "medium"], ["recommend", 7, "medium"],
+  ["embarrass", 7, "medium"], ["rhythm", 7, "medium"], ["temperature", 8, "medium"], ["independent", 8, "medium"],
+  ["accommodate", 8, "hard"], ["conscience", 8, "hard"], ["privilege", 8, "hard"], ["perseverance", 9, "hard"],
+  ["entrepreneur", 9, "hard"], ["conscientious", 9, "hard"], ["architecture", 9, "hard"], ["onomatopoeia", 9, "hard"],
+  ["miscellaneous", 10, "hard"], ["pharaoh", 10, "hard"], ["idiosyncrasy", 11, "hard"], ["silhouette", 11, "hard"]
+].map(([spelling, grade, difficulty], index) => ({ id: `W-${index + 1}`, spelling, grade, difficulty }));
+
+const palettes = {
+  coral: ["#f8e6e1", "#a76d5d"], blue: ["#e3edf3", "#5a7d91"],
+  purple: ["#eee8f5", "#806a9e"], yellow: ["#f5efdc", "#9d8750"],
+  green: ["#e5f0e6", "#64856a"]
+};
+
+function freshState() {
+  return {
+    participants: structuredClone(demoParticipants),
+    words: structuredClone(wordBank),
+    practiceSessions: [],
+    competition: null
+  };
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return freshState();
+    const parsed = JSON.parse(saved);
+    if (!Array.isArray(parsed.participants) || !Array.isArray(parsed.words) ||
+        !Array.isArray(parsed.practiceSessions)) throw new Error("Saved data is incomplete.");
+    return { ...freshState(), ...parsed };
+  } catch (error) {
+    console.error("Could not load saved Wordwell data.", error);
+    return freshState();
+  }
+}
+
+let state = loadState();
+let activeView = "overview";
+let practiceRun = null;
+let currentUser = loadSession();
+let toastTimer;
+let confirmationAction = null;
+let pendingVoiceListener = null;
+let pendingVoiceTimeout = null;
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+
+function persist() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    $(".saved-indicator").innerHTML = "<i></i> Saved in this browser";
+    return true;
+  } catch (error) {
+    console.error("Could not save Wordwell data.", error);
+    $(".saved-indicator").textContent = "Could not save";
+    showToast("Saving failed. Check this browser's storage settings.");
+    return false;
+  }
+}
+
+function loadSession() {
+  try {
+    const saved = sessionStorage.getItem("wordwell-demo-session");
+    const session = saved ? JSON.parse(saved) : null;
+    return session && DEMO_ACCOUNTS[session.role] ? session : null;
+  } catch (error) {
+    console.error("Could not restore the demo sign-in.", error);
+    return null;
+  }
+}
+
+function canAccessView(view) {
+  const allowedRoles = {
+    overview: ["admin", "organizer", "judge", "student"],
+    practice: ["admin", "student"],
+    competition: ["admin", "organizer", "judge"],
+    participants: ["admin", "organizer"],
+    words: ["admin", "organizer"]
+  };
+  return Boolean(currentUser && allowedRoles[view]?.includes(currentUser.role));
+}
+
+function requireRole(roles, message = "Your role does not have permission to do that.") {
+  if (currentUser && roles.includes(currentUser.role)) return true;
+  showToast(message);
+  return false;
+}
+
+function applyRole() {
+  const role = currentUser?.role;
+  $("#login-screen").classList.toggle("hidden", Boolean(currentUser));
+  $("#app-shell").classList.toggle("hidden", !currentUser);
+  if (!currentUser) return;
+  const label = DEMO_ACCOUNTS[role].label;
+  const participant = state.participants.find(person => person.id === currentUser.participantId);
+  currentUser.name = role === "student" && participant ? participant.name : DEMO_ACCOUNTS[role].name;
+  $("#sidebar-user").textContent = currentUser.name;
+  $("#sidebar-role").textContent = label;
+  $("#sidebar-avatar").textContent = initials(currentUser.name);
+  $("#role-chip").textContent = label;
+  $(".welcome-row h1").innerHTML = role === "student"
+    ? `Welcome back,<br class="mobile-break"> ${escapeHtml(currentUser.name.split(" ")[0])}.`
+    : role === "judge" ? "The bee is yours<br class=\"mobile-break\"> to call."
+      : role === "organizer" ? "Let's make this<br class=\"mobile-break\"> a great bee."
+        : "Your spelling bee<br class=\"mobile-break\"> studio is ready.";
+  $(".welcome-row .lead").textContent = role === "student"
+    ? "Pick a practice round and keep growing, one word at a time."
+    : role === "judge" ? "Your competition desk and official answer tools are ready."
+      : role === "organizer" ? "Manage your spellers and prepare the next competition."
+        : "Manage your workspace, participants, practice, and competitions.";
+  $$("[data-roles]").forEach(element => {
+    element.classList.toggle("hidden", !element.dataset.roles.split(",").includes(role));
+  });
+  if (!canAccessView(activeView)) {
+    const initialView = role === "student" ? "practice" : role === "judge" || role === "organizer" ? "competition" : "overview";
+    navigate(initialView);
+  }
+}
+
+function signIn(email, password) {
+  const matching = Object.entries(DEMO_ACCOUNTS).find(([, account]) =>
+    account.email === email.trim().toLowerCase() && account.password === password
+  );
+  if (!matching) {
+    $("#login-error").textContent = "That email and password do not match a demo account.";
+    return;
+  }
+  const [role, account] = matching;
+  currentUser = { role, name: account.name, participantId: account.participantId || null };
+  try {
+    sessionStorage.setItem("wordwell-demo-session", JSON.stringify(currentUser));
+  } catch (error) {
+    console.error("Could not save the demo sign-in.", error);
+    $("#login-error").textContent = "This browser could not save the sign-in session.";
+    currentUser = null;
+    return;
+  }
+  $("#login-error").textContent = "";
+  activeView = "overview";
+  renderOverview();
+  applyRole();
+  const initialView = role === "student" ? "practice" : role === "judge" || role === "organizer" ? "competition" : "overview";
+  navigate(initialView);
+}
+
+function signOut() {
+  currentUser = null;
+  practiceRun = null;
+  try {
+    sessionStorage.removeItem("wordwell-demo-session");
+  } catch (error) {
+    console.error("Could not clear the demo sign-in.", error);
+  }
+  $("#app-shell").classList.add("hidden");
+  $("#login-screen").classList.remove("hidden");
+  $("#login-form").reset();
+  $("#login-error").textContent = "";
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function initials(name) {
+  return name.trim().split(/\s+/).slice(0, 2).map(part => part[0].toUpperCase()).join("");
+}
+
+function avatar(participant, extraClass = "") {
+  const [background, color] = palettes[participant.color] || palettes.green;
+  return `<span class="avatar ${extraClass}" style="background:${background};color:${color}">${escapeHtml(initials(participant.name))}</span>`;
+}
+
+function showToast(message) {
+  const toast = $("#toast");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("visible"), 2800);
+}
+
+function speakWord(word) {
+  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance !== "function") {
+    showToast("Spoken audio is not supported in this browser.");
+    return;
+  }
+  const synthesis = window.speechSynthesis;
+  if (pendingVoiceTimeout !== null) clearTimeout(pendingVoiceTimeout);
+  if (pendingVoiceListener) synthesis.removeEventListener("voiceschanged", pendingVoiceListener);
+  pendingVoiceTimeout = null;
+  pendingVoiceListener = null;
+  synthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(word);
+  utterance.lang = "en-US";
+  utterance.rate = 0.85;
+  utterance.volume = 1;
+  utterance.onerror = () => showToast("Audio playback failed. Check your browser's sound settings.");
+  const play = voices => {
+    utterance.voice = voices.find(voice => voice.lang.toLowerCase().startsWith("en-us"))
+      || voices.find(voice => voice.lang.toLowerCase().startsWith("en-"))
+      || null;
+    synthesis.speak(utterance);
+  };
+  const voices = synthesis.getVoices();
+  if (voices.length) {
+    play(voices);
+    return;
+  }
+  const playWhenReady = () => {
+    const availableVoices = synthesis.getVoices();
+    if (!availableVoices.length) return;
+    if (pendingVoiceTimeout !== null) clearTimeout(pendingVoiceTimeout);
+    synthesis.removeEventListener("voiceschanged", playWhenReady);
+    pendingVoiceTimeout = null;
+    pendingVoiceListener = null;
+    play(availableVoices);
+  };
+  pendingVoiceListener = playWhenReady;
+  synthesis.addEventListener("voiceschanged", playWhenReady);
+  pendingVoiceTimeout = setTimeout(() => {
+    synthesis.removeEventListener("voiceschanged", playWhenReady);
+    pendingVoiceListener = null;
+    pendingVoiceTimeout = null;
+    play(synthesis.getVoices());
+  }, 1200);
+}
+
+function requestConfirmation(title, message, confirmLabel, action) {
+  $("#confirmation-title").textContent = title;
+  $("#confirmation-message").textContent = message;
+  $("#confirmation-accept").textContent = confirmLabel;
+  confirmationAction = action;
+  $("#confirmation-dialog").showModal();
+}
+
+function navigate(view) {
+  if (!canAccessView(view)) {
+    showToast("That page is not available for your role.");
+    return;
+  }
+  activeView = view;
+  $$(".view").forEach(section => section.classList.toggle("active", section.id === `view-${view}`));
+  $$(".nav-item").forEach(button => button.classList.toggle("active", button.dataset.view === view));
+  const labels = { overview: "Overview", practice: "Practice", competition: "Competition", participants: "Participants", words: "Words" };
+  $("#breadcrumb-current").textContent = labels[view];
+  if (view === "competition") renderCompetition();
+  if (view === "participants") renderParticipants();
+  if (view === "words") renderWords();
+  if (view === "practice") renderPracticeView();
+}
+
+function renderOverview() {
+  const visibleSessions = currentUser?.role === "student"
+    ? state.practiceSessions.filter(session => session.participantId === currentUser.participantId)
+    : state.practiceSessions;
+  $("#stat-participants").textContent = String(state.participants.length).padStart(2, "0");
+  $("#stat-words").textContent = String(state.words.length);
+  const total = visibleSessions.reduce((sum, session) => sum + session.total, 0);
+  const correct = visibleSessions.reduce((sum, session) => sum + session.score, 0);
+  $("#stat-practice").innerHTML = `${total ? Math.round(correct / total * 100) : 0}<span class="stat-unit">%</span>`;
+  $("#stat-session-count").textContent = visibleSessions.length
+    ? `${visibleSessions.length} session${visibleSessions.length === 1 ? "" : "s"} completed`
+    : "No sessions yet";
+  $("#roster-preview").innerHTML = state.participants.slice(0, 3).map(person =>
+    `<div class="roster-row">${avatar(person)}<strong>${escapeHtml(person.name)}</strong><span>Grade ${escapeHtml(person.grade)}</span></div>`
+  ).join("") || `<div class="recent-empty"><span class="empty-icon">♙</span><div><strong>Your roster is ready to grow</strong></div></div>`;
+  const recent = visibleSessions[0];
+  $("#recent-practice").innerHTML = recent
+    ? `<span class="empty-icon">✳</span><div><strong>${escapeHtml(recent.name)} · ${recent.score}/${recent.total} correct</strong><span>${new Date(recent.date).toLocaleDateString()} · ${escapeHtml(recent.difficulty)} words</span></div>`
+    : `<span class="empty-icon">✳</span><div><strong>Your story starts here</strong><span>Finish a practice session and it will show up here.</span></div>`;
+}
+
+function renderParticipants() {
+  $("#participant-count-chip").textContent = `${state.participants.length} speller${state.participants.length === 1 ? "" : "s"}`;
+  $("#participant-table").innerHTML = state.participants.map(person => {
+    const status = state.competition?.entries?.find(entry => entry.participantId === person.id)?.status;
+    const label = status === "eliminated" ? "Eliminated" : status === "winner" ? "Winner" : "Ready";
+    const actions = ["admin", "organizer"].includes(currentUser?.role)
+      ? `<td><button class="remove-button" type="button" data-remove-participant="${escapeHtml(person.id)}" aria-label="Remove ${escapeHtml(person.name)}">Remove</button></td>`
+      : "";
+    return `<tr><td><div class="person-cell">${avatar(person)}${escapeHtml(person.name)}</div></td><td>Grade ${escapeHtml(person.grade)}</td><td class="id-cell">${escapeHtml(person.id)}</td><td><span class="status-pill">${label}</span></td>${actions}</tr>`;
+  }).join("");
+}
+
+function renderWords() {
+  const competitionLive = state.competition?.status === "live";
+  const form = $("#word-form");
+  form.querySelectorAll("input, select, button").forEach(control => {
+    control.disabled = competitionLive;
+  });
+  $("#word-live-notice").classList.toggle("hidden", !competitionLive);
+  $("#word-count-chip").textContent = `${state.words.length} word${state.words.length === 1 ? "" : "s"}`;
+  const sortedWords = [...state.words].sort((a, b) => a.spelling.localeCompare(b.spelling));
+  $("#word-table").innerHTML = sortedWords.map(word => `
+    <tr>
+      <td>${escapeHtml(word.spelling)}</td>
+      <td>Grade ${escapeHtml(word.grade)}</td>
+      <td>${escapeHtml(word.difficulty.charAt(0).toUpperCase() + word.difficulty.slice(1))}</td>
+      <td><button class="remove-button" type="button" data-remove-word="${escapeHtml(word.id)}"${competitionLive ? " disabled" : ""}>Remove</button></td>
+    </tr>
+  `).join("") || `<tr><td colspan="4" class="word-empty">No words yet. Add a word to enable practice and competitions.</td></tr>`;
+}
+
+function canEditWordBank() {
+  if (!requireRole(["admin", "organizer"])) return false;
+  if (state.competition?.status === "live") {
+    showToast("Word changes are paused while a competition is live.");
+    return false;
+  }
+  return true;
+}
+
+function addWord(event) {
+  event.preventDefault();
+  if (!canEditWordBank()) return;
+  const spelling = $("#new-word-spelling").value.trim();
+  const grade = Number($("#new-word-grade").value);
+  const difficulty = $("#new-word-difficulty").value;
+  if (!spelling) return showToast("Enter a word spelling.");
+  if (!Number.isInteger(grade) || grade < 1 || grade > 12 ||
+      !["easy", "medium", "hard"].includes(difficulty)) {
+    return showToast("Choose a grade from 1 to 12 and a valid difficulty.");
+  }
+  if (state.words.some(word => word.spelling.toLowerCase() === spelling.toLowerCase())) {
+    return showToast("That word is already in the word bank.");
+  }
+  let id;
+  do {
+    id = `W-C-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  } while (state.words.some(word => word.id === id));
+  state.words.push({ id, spelling, grade, difficulty });
+  if (!persist()) {
+    state.words = state.words.filter(word => word.id !== id);
+    renderWords();
+    return;
+  }
+  $("#word-form").reset();
+  $("#new-word-grade").value = "4";
+  $("#new-word-difficulty").value = "medium";
+  renderWords();
+  renderOverview();
+  showToast(`${spelling} added to the shared word bank.`);
+}
+
+function removeWord(wordId) {
+  if (!canEditWordBank()) return;
+  const word = state.words.find(item => item.id === wordId);
+  if (!word) return showToast("That word is no longer in the word bank.");
+  requestConfirmation(
+    "Remove this word?",
+    `${word.spelling} will no longer be used in practice or future competitions. Saved competition history will remain.`,
+    "Remove word",
+    () => {
+      if (!canEditWordBank()) return;
+      if (!state.words.some(item => item.id === wordId)) {
+        return showToast("That word is no longer in the word bank.");
+      }
+      const previousWords = state.words;
+      state.words = previousWords.filter(item => item.id !== wordId);
+      if (!persist()) {
+        state.words = previousWords;
+        renderWords();
+        return;
+      }
+      renderWords();
+      renderOverview();
+      showToast(`${word.spelling} removed from the shared word bank.`);
+    }
+  );
+}
+
+function removeParticipant(participantId) {
+  if (!requireRole(["admin", "organizer"])) return;
+  const participant = state.participants.find(person => person.id === participantId);
+  if (!participant) return showToast("That participant is no longer on the roster.");
+  if (participant.id === DEMO_ACCOUNTS.student.participantId) {
+    return showToast("This participant is linked to the demo student login and cannot be removed.");
+  }
+  if (state.competition?.status !== "complete" &&
+      state.competition?.entries?.some(entry => entry.participantId === participantId)) {
+    return showToast("Cancel or finish the current competition before removing one of its spellers.");
+  }
+  requestConfirmation(
+    "Remove this speller?",
+    `${participant.name} will be removed from the roster. Saved practice sessions and competition results will remain.`,
+    "Remove speller",
+    () => {
+      state.participants = state.participants.filter(person => person.id !== participantId);
+      persist();
+      renderParticipants();
+      renderOverview();
+      renderPracticeView();
+      showToast(`${participant.name} removed from the roster.`);
+    }
+  );
+}
+
+function renderPracticeView() {
+  const select = $("#practice-participant");
+  const previous = select.value;
+  const participants = currentUser?.role === "student"
+    ? state.participants.filter(person => person.id === currentUser.participantId)
+    : state.participants;
+  select.innerHTML = participants.map(person =>
+    `<option value="${escapeHtml(person.id)}">${escapeHtml(person.name)} · Grade ${escapeHtml(person.grade)}</option>`
+  ).join("");
+  if (participants.some(person => person.id === previous)) select.value = previous;
+  $("#practice-participant-field").classList.toggle("hidden", currentUser?.role === "student");
+  $("#practice-setup").classList.toggle("hidden", Boolean(practiceRun));
+  $("#practice-play").classList.toggle("hidden", !practiceRun);
+  $("#practice-result").classList.add("hidden");
+  if (currentUser?.role === "student" && !participants.length) {
+    showToast("Your student profile is not on the roster. Ask an organizer for help.");
+  }
+  renderPracticeHistory();
+}
+
+function renderPracticeHistory() {
+  const history = $("#practice-history");
+  const sessions = currentUser?.role === "student"
+    ? state.practiceSessions.filter(session => session.participantId === currentUser.participantId)
+    : state.practiceSessions;
+  history.innerHTML = sessions.slice(0, 3).map(session =>
+    `<div class="history-item">${escapeHtml(session.name)} · ${session.score}/${session.total}<span>${new Date(session.date).toLocaleDateString()}</span></div>`
+  ).join("") || `<div class="history-item">No sessions yet<span>Complete a session to see your progress.</span></div>`;
+}
+
+function pickWords(difficulty, count, excludeIds = []) {
+  const excluded = new Set(excludeIds);
+  const eligible = state.words.filter(word => (difficulty === "any" || word.difficulty === difficulty) && !excluded.has(word.id));
+  for (let i = eligible.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [eligible[i], eligible[j]] = [eligible[j], eligible[i]];
+  }
+  return eligible.slice(0, count);
+}
+
+function startPractice() {
+  if (!requireRole(["admin", "student"])) return;
+  const participant = state.participants.find(person => person.id === $("#practice-participant").value);
+  if (!participant) return showToast("Add a speller before starting practice.");
+  if (currentUser.role === "student" && participant.id !== currentUser.participantId) {
+    return showToast("Students can only practice with their own profile.");
+  }
+  const difficulty = $("#practice-difficulty").value;
+  const requested = Number($("#practice-length").value);
+  const words = pickWords(difficulty, requested);
+  if (!words.length) return showToast("There are no words at that level yet.");
+  practiceRun = { participantId: participant.id, words, index: 0, score: 0, answers: [], difficulty };
+  $("#practice-setup").classList.add("hidden");
+  $("#practice-play").classList.remove("hidden");
+  $("#practice-result").classList.add("hidden");
+  renderPracticeQuestion();
+  speakWord(words[0].spelling);
+}
+
+function renderPracticeQuestion(feedback = "") {
+  const word = practiceRun.words[practiceRun.index];
+  if (!word) return finishPractice();
+  const play = $("#practice-play");
+  play.innerHTML = `<div class="question-card">
+    <div class="question-counter">WORD ${practiceRun.index + 1} OF ${practiceRun.words.length}</div>
+    <h2>Listen, think, spell.</h2><p>Type your best spelling below.</p>
+    <button class="secondary-button hear-word-button" id="hear-practice-word" type="button">🔊 Hear word aloud</button>
+    <form id="answer-form"><input id="spelling-answer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Type the spelling" required>
+      ${feedback ? `<div class="feedback ${feedback.correct ? "correct" : "incorrect"}" role="status">${feedback.correct ? "Lovely work — that's correct!" : `Not quite. The correct spelling is <strong>${escapeHtml(word.spelling)}</strong>.`}</div>` : ""}
+      <div class="question-controls"><button class="primary-button" type="submit">${feedback ? (practiceRun.index + 1 === practiceRun.words.length ? "See my score" : "Next word") : "Check my spelling"} <span>→</span></button></div>
+    </form></div>`;
+  const input = $("#spelling-answer");
+  input.focus();
+  if (feedback) {
+    input.value = practiceRun.answers[practiceRun.answers.length - 1].typed;
+    input.disabled = true;
+    $("#answer-form button").focus();
+  }
+  $("#hear-practice-word").addEventListener("click", () => speakWord(word.spelling));
+  $("#answer-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (!feedback) {
+      const typed = input.value.trim();
+      if (!typed) return;
+      const correct = typed.localeCompare(word.spelling, undefined, { sensitivity: "accent" }) === 0;
+      practiceRun.answers.push({ wordId: word.id, typed, correct });
+      if (correct) practiceRun.score++;
+      renderPracticeQuestion({ correct });
+    } else {
+      practiceRun.index++;
+      renderPracticeQuestion();
+      if (practiceRun.words[practiceRun.index]) speakWord(practiceRun.words[practiceRun.index].spelling);
+    }
+  });
+}
+
+function finishPractice() {
+  const participant = state.participants.find(person => person.id === practiceRun.participantId);
+  const session = {
+    id: `PS-${Date.now()}`, participantId: participant.id, name: participant.name,
+    score: practiceRun.score, total: practiceRun.words.length,
+    difficulty: practiceRun.difficulty, date: new Date().toISOString()
+  };
+  state.practiceSessions.unshift(session);
+  persist();
+  $("#practice-play").classList.add("hidden");
+  const result = $("#practice-result");
+  result.classList.remove("hidden");
+  result.innerHTML = `<div class="result-card"><div class="result-icon">✦</div><h2>Look at you go, ${escapeHtml(participant.name.split(" ")[0])}!</h2><div class="result-score">${session.score}<span style="font-size:19px;color:#91a08e"> / ${session.total}</span></div><p>correct spellings this session</p><button class="primary-button" id="practice-again">Practice again <span>→</span></button></div>`;
+  $("#practice-again").addEventListener("click", () => { practiceRun = null; renderPracticeView(); });
+  renderPracticeHistory();
+  renderOverview();
+  practiceRun = null;
+}
+
+function createCompetition(data) {
+  if (!requireRole(["admin", "organizer"])) return;
+  state.competition = {
+    id: `C-${Date.now()}`, title: data.title, grade: data.grade,
+    difficulty: data.difficulty, status: "ready", round: 1, turnIndex: 0,
+    entries: data.participantIds.map(participantId => ({ participantId, status: "active" })),
+    attempts: [], usedWordIds: [], currentWordId: null, winnerId: null,
+    resolution: null, createdAt: new Date().toISOString()
+  };
+  persist();
+  renderCompetition();
+  showToast("Competition created. Your rules are ready.");
+}
+
+function currentEntry() {
+  const competition = state.competition;
+  if (!competition || competition.status !== "live") return null;
+  const active = competition.entries.filter(entry => entry.status === "active");
+  return active[competition.turnIndex] || null;
+}
+
+function nextWord() {
+  const competition = state.competition;
+  const word = pickWords(competition.difficulty, 1, competition.usedWordIds)[0];
+  if (!word) {
+    competition.currentWordId = null;
+    persist();
+    renderCompetition();
+    return;
+  }
+  competition.currentWordId = word.id;
+  competition.usedWordIds.push(word.id);
+  persist();
+  renderCompetition();
+  speakWord(word.spelling);
+}
+
+function startCompetition() {
+  if (!requireRole(["admin", "organizer", "judge"])) return;
+  const competition = state.competition;
+  if (!competition || competition.status !== "ready") return;
+  if (competition.entries.length < MIN_COMPETITION_PARTICIPANTS) {
+    return showToast(`Choose at least ${MIN_COMPETITION_PARTICIPANTS} spellers to start.`);
+  }
+  if (!state.words.some(word => competition.difficulty === "any" || word.difficulty === competition.difficulty)) {
+    return showToast(`There are no ${competition.difficulty === "any" ? "" : `${competition.difficulty} `}words available. Ask an admin or organizer to add words before starting.`);
+  }
+  competition.status = "live";
+  competition.round = 1;
+  competition.turnIndex = 0;
+  nextWord();
+}
+
+function recordCompetitionResult(correct) {
+  if (!requireRole(["admin", "organizer", "judge"])) return;
+  const competition = state.competition;
+  const activeBeforeTurn = competition?.entries.filter(item => item.status === "active") || [];
+  const currentTurnIndex = competition?.turnIndex ?? 0;
+  const entry = currentEntry();
+  const participant = state.participants.find(person => person.id === entry?.participantId);
+  const word = state.words.find(item => item.id === competition?.currentWordId);
+  if (!competition || !entry || !word || competition.attempts.some(attempt => attempt.correct !== null && attempt.round === competition.round && attempt.participantId === entry.participantId)) {
+    return showToast("This turn is already recorded. The next speller is up.");
+  }
+  competition.attempts.push({
+    id: `A-${Date.now()}`, participantId: participant.id, participantName: participant.name,
+    wordId: word.id, word: word.spelling, round: competition.round, correct,
+    sequence: competition.attempts.length + 1, date: new Date().toISOString()
+  });
+  if (!correct) entry.status = "eliminated";
+
+  const activeEntries = competition.entries.filter(item => item.status === "active");
+  if (activeEntries.length === 0) {
+    competition.status = "complete";
+    competition.resolution = "No champion: all spellers were eliminated. The organizer may create a new competition.";
+  } else {
+    const stillToPlay = activeBeforeTurn.slice(currentTurnIndex + 1);
+    if (stillToPlay.length) {
+      competition.turnIndex = correct ? currentTurnIndex + 1 : currentTurnIndex;
+    } else {
+      competition.round++;
+      competition.turnIndex = 0;
+    }
+  }
+  competition.currentWordId = null;
+  if (competition.status === "live") {
+    nextWord();
+  } else {
+    persist();
+    renderCompetition();
+  }
+  renderParticipants();
+}
+
+function reuseWordsForCompetition() {
+  if (!requireRole(["admin", "organizer", "judge"])) return;
+  const competition = state.competition;
+  if (!competition || competition.status !== "live") return;
+  if (competition.currentWordId) return showToast("A word is already prepared for this turn.");
+  const word = pickWords(competition.difficulty, 1)[0];
+  if (!word) return showToast("The word bank is empty. Add words or end this competition.");
+  competition.currentWordId = word.id;
+  competition.attempts.push({
+    id: `AUD-${Date.now()}`, type: "word-pool-override", word: word.spelling,
+    round: competition.round, participantId: currentEntry()?.participantId,
+    participantName: state.participants.find(person => person.id === currentEntry()?.participantId)?.name,
+    correct: null, sequence: competition.attempts.length + 1, date: new Date().toISOString()
+  });
+  persist();
+  renderCompetition();
+  speakWord(word.spelling);
+  showToast("Word reuse override logged in competition history.");
+}
+
+function completeChampionshipTurn(correct) {
+  if (!requireRole(["admin", "organizer", "judge"])) return;
+  const competition = state.competition;
+  const entry = currentEntry();
+  const participant = state.participants.find(person => person.id === entry?.participantId);
+  const word = state.words.find(item => item.id === competition?.currentWordId);
+  if (!competition || !entry || !word) return showToast("No championship word is ready.");
+  competition.attempts.push({
+    id: `A-${Date.now()}`, participantId: participant.id, participantName: participant.name,
+    wordId: word.id, word: word.spelling, round: competition.round, correct,
+    sequence: competition.attempts.length + 1, date: new Date().toISOString(), championship: true
+  });
+  entry.status = correct ? "winner" : "eliminated";
+  competition.winnerId = correct ? participant.id : null;
+  competition.winnerName = correct ? participant.name : null;
+  competition.status = "complete";
+  competition.resolution = correct
+    ? `${participant.name} won by spelling the championship word correctly.`
+    : "No champion: the last remaining speller missed the championship word.";
+  competition.currentWordId = null;
+  persist();
+  renderCompetition();
+  renderParticipants();
+}
+
+function requestCompetitionEnd() {
+  if (!requireRole(["admin", "organizer", "judge"])) return;
+  const competition = state.competition;
+  if (!competition || competition.status !== "live") return showToast("There is no live competition to end.");
+  requestConfirmation(
+    "End competition without a winner?",
+    "This will safely stop the competition and save its current results without declaring a champion.",
+    "End competition",
+    () => {
+      if (state.competition !== competition || competition.status !== "live") {
+        return showToast("The competition is no longer live.");
+      }
+      competition.status = "complete";
+      competition.resolution = "Ended before a champion was determined.";
+      competition.currentWordId = null;
+      persist();
+      renderCompetition();
+    }
+  );
+}
+
+function renderCompetition() {
+  const root = $("#competition-root");
+  const competition = state.competition;
+  if (!competition) {
+    if (currentUser?.role === "judge") {
+      root.innerHTML = `<section class="panel setup-card"><span class="eyebrow">JUDGE'S DESK</span><h2 style="margin-top:8px">No competition is set up yet.</h2><p>Ask an administrator or organizer to create a competition. It will appear here when it is ready for judging.</p></section>`;
+      return;
+    }
+    root.innerHTML = renderCompetitionSetup();
+    $("#competition-form").addEventListener("submit", event => {
+      event.preventDefault();
+      if (!requireRole(["admin", "organizer"])) return;
+      const participantIds = $$("#competition-participants input:checked").map(input => input.value);
+      if (participantIds.length < MIN_COMPETITION_PARTICIPANTS) {
+        return showToast(`Select at least ${MIN_COMPETITION_PARTICIPANTS} participants.`);
+      }
+      createCompetition({
+        title: $("#competition-title").value.trim(),
+        grade: $("#competition-grade").value,
+        difficulty: $("#competition-difficulty").value,
+        participantIds
+      });
+    });
+    return;
+  }
+  if (competition.status === "ready") {
+    root.innerHTML = renderReadyCompetition(competition);
+    $("#begin-competition").addEventListener("click", startCompetition);
+    $("#new-competition")?.addEventListener("click", resetCompetition);
+    return;
+  }
+  if (competition.status === "live") {
+    root.innerHTML = renderLiveCompetition(competition);
+    const activeCount = competition.entries.filter(item => item.status === "active").length;
+    const isChampionship = activeCount === 1 && competition.round > 1;
+    $("#judge-correct")?.addEventListener("click", () => isChampionship ? completeChampionshipTurn(true) : recordCompetitionResult(true));
+    $("#judge-incorrect")?.addEventListener("click", () => isChampionship ? completeChampionshipTurn(false) : recordCompetitionResult(false));
+    $("#hear-competition-word")?.addEventListener("click", () => {
+      const word = state.words.find(item => item.id === competition.currentWordId);
+      if (word) speakWord(word.spelling);
+    });
+    $("#reuse-word")?.addEventListener("click", reuseWordsForCompetition);
+    $("#end-without-winner")?.addEventListener("click", requestCompetitionEnd);
+    $("#end-competition-safely")?.addEventListener("click", requestCompetitionEnd);
+    return;
+  }
+  root.innerHTML = renderCompletedCompetition(competition);
+  $("#new-competition")?.addEventListener("click", resetCompetition);
+}
+
+function renderCompetitionSetup() {
+  const participants = state.participants.map(person =>
+    `<label class="checkbox-row"><input type="checkbox" value="${escapeHtml(person.id)}" checked><span>${escapeHtml(person.name)}</span><small>Grade ${escapeHtml(person.grade)}</small></label>`
+  ).join("");
+  return `<div class="competition-setup">
+    <section class="panel setup-card"><h2>Set up your bee</h2><p>Make the rules clear before the first word is called.</p>
+      <form id="competition-form">
+        <label>Competition title<input id="competition-title" required maxlength="60" placeholder="e.g. Friday Spelling Bee"></label>
+        <label>Grade level<select id="competition-grade"><option>Mixed grades</option>${[4,5,6,7,8,9,10,11,12].map(grade => `<option>Grade ${grade}</option>`).join("")}</select></label>
+        <label>Word difficulty<select id="competition-difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option><option value="any">All levels</option></select></label>
+        <label>Choose spellers (minimum 2)</label><div class="checkbox-list" id="competition-participants">${participants || `<span>No participants yet. Add spellers first.</span>`}</div>
+        <button class="primary-button" type="submit">Create competition <span>→</span></button>
+      </form>
+    </section>
+    <aside class="panel rules-card"><span class="rule-number">01</span><h2>Rules everyone can count on.</h2><p>These competition rules are set before play starts and remain visible to the judge.</p>
+      <ul><li>One incorrect answer eliminates a speller.</li><li>Every active speller gets one turn per round, in roster order.</li><li>Words never repeat unless the judge logs a deliberate override.</li><li>The final speller must correctly spell one extra championship word.</li><li>A missed championship word means no champion is declared.</li></ul>
+    </aside>
+  </div>`;
+}
+
+function renderReadyCompetition(competition) {
+  return `<section class="panel setup-card"><div class="live-top"><div><span class="eyebrow">READY TO BEGIN</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p>${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · ${competition.entries.length} spellers</p></div><span class="round-chip">NOT STARTED</span></div>
+    <div class="rules-card" style="margin:15px 0;padding:16px"><strong style="font-size:10px">Documented rules</strong><ul><li>One miss eliminates. Spellers take one turn each round.</li><li>The sole remaining speller must answer one additional championship word correctly.</li><li>No repeated words; a deliberate reuse requires a logged judge override.</li></ul></div>
+    <div class="roster-list">${competition.entries.map(entry => { const person = state.participants.find(item => item.id === entry.participantId); return person ? `<div class="roster-row">${avatar(person)}<strong>${escapeHtml(person.name)}</strong><span>Grade ${escapeHtml(person.grade)}</span></div>` : ""; }).join("")}</div>
+    <div style="display:flex;gap:8px;margin-top:18px"><button class="primary-button" id="begin-competition">Start competition <span>→</span></button>${["admin", "organizer"].includes(currentUser?.role) ? `<button class="secondary-button" id="new-competition">Cancel</button>` : ""}</div></section>`;
+}
+
+function renderLiveCompetition(competition) {
+  const entry = currentEntry();
+  const person = entry && state.participants.find(item => item.id === entry.participantId);
+  const activeCount = competition.entries.filter(item => item.status === "active").length;
+  const isChampionship = activeCount === 1 && competition.round > 1;
+  const word = state.words.find(item => item.id === competition.currentWordId);
+  const attempt = competition.attempts.find(item => item.round === competition.round && item.participantId === entry?.participantId);
+  const needsNextWord = !word && !attempt;
+  const wordPanel = word
+    ? `<div class="judge-word"><div class="word-label">${isChampionship ? "CHAMPIONSHIP WORD · JUDGE ONLY" : "CURRENT WORD · JUDGE ONLY"}</div><div class="word-display">${escapeHtml(word.spelling)}</div><p>Pronounce the word for the speller. Record their official answer once. The spelling is shown here for the judge, not in the student practice view.</p><div class="judge-controls"><button id="hear-competition-word" class="secondary-button" type="button">🔊 Hear word aloud</button></div><div class="judge-controls"><button id="judge-correct" class="primary-button correct-button">✓ Correct</button><button id="judge-incorrect" class="primary-button incorrect-button">✕ Incorrect</button></div></div>`
+    : needsNextWord ? `<div class="exhausted-box"><strong>Word pool exhausted</strong>There are no unused ${escapeHtml(competition.difficulty)} words left. The judge may explicitly reuse a word (logged in history) or safely end without a champion.<div class="judge-controls"><button class="secondary-button" id="reuse-word">Log a word reuse</button><button class="secondary-button" id="end-without-winner">End without winner</button></div></div>` : "";
+  const standings = competition.entries.map(item => {
+    const participant = state.participants.find(candidate => candidate.id === item.participantId);
+    const correct = competition.attempts.filter(attemptItem => attemptItem.participantId === item.participantId && attemptItem.correct === true).length;
+    return participant ? `<div class="standing-row ${item.status !== "active" ? "eliminated" : ""}">${avatar(participant)}<strong>${escapeHtml(participant.name)}</strong><small>${item.status === "active" ? `${correct} correct` : "Eliminated"}</small></div>` : "";
+  }).join("");
+  const attempts = competition.attempts.slice().reverse().slice(0, 8).map(item =>
+    item.type === "word-pool-override"
+      ? `<div class="attempt-row"><span>Judge override</span><small>R${item.round} · Reused ${escapeHtml(item.word)}</small><span class="result-mark">↻</span></div>`
+      : `<div class="attempt-row"><span>${escapeHtml(item.participantName)}</span><small>R${item.round} · ${escapeHtml(item.word)}</small><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "✓" : "✕"}</span></div>`
+  ).join("") || `<div class="attempt-row">No answers recorded yet.</div>`;
+  return `<section class="panel competition-live"><div class="live-top"><div><span class="eyebrow">LIVE COMPETITION</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><div class="competition-meta">${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · One miss eliminates</div></div><span class="round-chip">ROUND ${competition.round}${isChampionship ? " · CHAMPIONSHIP" : ""}</span></div>
+    <div class="turn-banner">${person ? `<div><small>${isChampionship ? "CHAMPIONSHIP TURN" : "UP NOW · PRONOUNCE FOR THE SPELLER"}</small><strong>${escapeHtml(person.name)}</strong></div>${avatar(person)}` : `<div><small>NO ACTIVE SPELLERS</small><strong>Competition complete</strong></div>`}</div>
+    ${wordPanel}
+    <div class="round-status">${competition.entries.filter(item => item.status === "active").length} active speller${competition.entries.filter(item => item.status === "active").length === 1 ? "" : "s"} · ${competition.usedWordIds.length} unique words used. Turns advance in roster order.</div>
+    <div class="competition-columns"><div class="panel" style="padding:14px"><div class="panel-heading"><div><h2>Standings</h2><p>Current participant status</p></div></div>${standings}</div><div class="panel" style="padding:14px"><div class="panel-heading"><div><h2>Answer history</h2><p>Judge record · newest first</p></div></div>${attempts}</div></div>
+    <div style="margin-top:13px"><button class="secondary-button" id="end-competition-safely">End competition safely</button></div></section>`;
+}
+
+function renderCompletedCompetition(competition) {
+  const winner = state.participants.find(person => person.id === competition.winnerId);
+  const winnerName = winner?.name || competition.winnerName
+    || competition.attempts.find(item => item.championship && item.correct && item.participantId === competition.winnerId)?.participantName;
+  const rows = competition.attempts.map(item =>
+    item.type === "word-pool-override"
+      ? `<tr><td>Judge override</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td>Word reuse logged</td></tr>`
+      : `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}${item.championship ? " · Championship" : ""}</td><td>${escapeHtml(item.word)}</td><td><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "Correct" : "Incorrect"}</span></td></tr>`
+  ).join("");
+  return `<section class="panel results-card"><div class="live-top"><div><span class="eyebrow">COMPETITION RESULTS</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p class="competition-meta">${escapeHtml(competition.grade)} · ${new Date(competition.createdAt).toLocaleDateString()}</p></div><span class="round-chip">COMPLETE</span></div>
+    ${winnerName ? `<div class="winner-banner"><div class="trophy">🏆</div><small>CHAMPION</small><strong>${escapeHtml(winnerName)}</strong><p>Won by spelling the championship word correctly.</p></div>` : `<div class="exhausted-box"><strong>No champion declared</strong>${escapeHtml(competition.resolution || "Competition ended without a winner.")}</div>`}
+    <div class="panel-heading" style="margin:18px 0 10px"><div><h2>Saved answer history</h2><p>${competition.attempts.filter(item => item.correct !== null).length} official answers · persisted in this browser</p></div></div>
+    <div class="table-wrap"><table><thead><tr><th>SPELLER</th><th>ROUND</th><th>WORD</th><th>RESULT</th></tr></thead><tbody>${rows || `<tr><td colspan="4">No official answers were recorded.</td></tr>`}</tbody></table></div>
+    ${["admin", "organizer"].includes(currentUser?.role) ? `<div style="margin-top:18px"><button class="primary-button" id="new-competition">Create another competition <span>→</span></button></div>` : ""}</section>`;
+}
+
+function resetCompetition() {
+  if (!requireRole(["admin", "organizer"])) return;
+  state.competition = null;
+  persist();
+  renderCompetition();
+}
+
+$$(".nav-item").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
+$$("[data-go]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.go)));
+$("#start-practice").addEventListener("click", startPractice);
+$("#open-add-participant").addEventListener("click", () => {
+  if (requireRole(["admin", "organizer"])) $("#participant-dialog").showModal();
+});
+$("#cancel-participant").addEventListener("click", () => $("#participant-dialog").close());
+$("#participant-form").addEventListener("submit", event => {
+  event.preventDefault();
+  if (!requireRole(["admin", "organizer"])) return;
+  const name = $("#new-name").value.trim();
+  const grade = Number($("#new-grade").value);
+  if (!name || !Number.isInteger(grade) || grade < 1 || grade > 12) return showToast("Enter a name and a grade from 1 to 12.");
+  const id = `WW-${Math.floor(100 + Math.random() * 900)}-${Date.now().toString().slice(-3)}`;
+  const color = Object.keys(palettes)[state.participants.length % Object.keys(palettes).length];
+  state.participants.push({ id, name, grade: String(grade), color });
+  persist();
+  $("#participant-dialog").close();
+  $("#participant-form").reset();
+  renderParticipants();
+  renderOverview();
+  renderPracticeView();
+  showToast(`${name} added to the roster.`);
+});
+$("#participant-table").addEventListener("click", event => {
+  const button = event.target.closest("[data-remove-participant]");
+  if (button) removeParticipant(button.dataset.removeParticipant);
+});
+$("#word-form").addEventListener("submit", addWord);
+$("#word-table").addEventListener("click", event => {
+  const button = event.target.closest("[data-remove-word]");
+  if (button) removeWord(button.dataset.removeWord);
+});
+$("#confirmation-cancel").addEventListener("click", () => {
+  confirmationAction = null;
+  $("#confirmation-dialog").close();
+});
+$("#confirmation-dialog").addEventListener("cancel", () => {
+  confirmationAction = null;
+});
+$("#confirmation-accept").addEventListener("click", () => {
+  const action = confirmationAction;
+  confirmationAction = null;
+  $("#confirmation-dialog").close();
+  if (action) action();
+});
+$("#reset-demo").addEventListener("click", () => {
+  if (!requireRole(["admin"])) return;
+  if (!window.confirm("Restore the original fictional demo participants, word bank, and clear all saved sessions and competitions?")) return;
+  state = freshState();
+  practiceRun = null;
+  persist();
+  renderOverview();
+  navigate(activeView);
+  showToast("Demo data restored.");
+});
+
+$("#login-form").addEventListener("submit", event => {
+  event.preventDefault();
+  signIn($("#login-email").value, $("#login-password").value);
+});
+$$("[data-demo-role]").forEach(button => button.addEventListener("click", () => {
+  const account = DEMO_ACCOUNTS[button.dataset.demoRole];
+  $("#login-email").value = account.email;
+  $("#login-password").value = account.password;
+  $("#login-error").textContent = "";
+  $("#login-email").focus();
+}));
+$("#sidebar-logout").addEventListener("click", signOut);
+$("#top-logout").addEventListener("click", signOut);
+
+renderOverview();
+if (currentUser) {
+  applyRole();
+  const initialView = currentUser.role === "student" ? "practice"
+    : currentUser.role === "judge" || currentUser.role === "organizer" ? "competition" : "overview";
+  navigate(initialView);
+}
