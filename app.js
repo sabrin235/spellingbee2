@@ -255,7 +255,7 @@ async function signUp(email, password, displayName) {
     });
     if (error) throw error;
     if (!data.session) {
-      $("#login-error").textContent = "Check your email to confirm the new student account, then sign in.";
+      $("#login-error").textContent = "Signup was accepted, but this does not confirm email delivery. Supabase's default mailer only sends to project team addresses; configure custom SMTP to email students.";
       resendConfirmationButton.classList.remove("hidden");
       return;
     }
@@ -281,7 +281,7 @@ async function resendConfirmation() {
       options: { emailRedirectTo: AUTH_REDIRECT_URL }
     });
     if (error) throw error;
-    $("#login-error").textContent = "A new confirmation email was sent. Open the newest email and use its link.";
+    $("#login-error").textContent = "Supabase accepted the request, but this does not confirm delivery. Its default mailer only sends to project team addresses; configure custom SMTP to email students.";
   } catch (error) {
     console.error("Could not resend the Wordwell confirmation email.", error);
     $("#login-error").textContent = error.message || "Could not resend the confirmation email.";

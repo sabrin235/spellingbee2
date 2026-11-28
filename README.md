@@ -5,7 +5,7 @@ A no-install spelling practice and competition app for the Thanksgiving Weekend 
 ## Run it
 
 1. Apply [`supabase/migrations/20261128000000_wordwell_app_state.sql`](./supabase/migrations/20261128000000_wordwell_app_state.sql) in the Supabase SQL Editor.
-2. Create the first account using **Create a student account**. Confirm its email if Supabase requests it. If an earlier confirmation link is broken or expired, use **Resend confirmation email** and open the newest message.
+2. Create the first account using **Create a student account**. Supabase's default mailer only sends to addresses on the project team and is limited to 2 emails per hour. To send confirmations to student addresses, configure a custom SMTP provider in **Authentication → Emails → SMTP Settings**; see [Supabase's SMTP setup guide](https://supabase.com/docs/guides/auth/auth-smtp). If an earlier confirmation link is broken or expired, use **Resend confirmation email** and open the newest message.
 3. In the Supabase SQL Editor, promote that account to the initial admin by replacing the email below and running:
 
    ```sql
