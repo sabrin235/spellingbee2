@@ -5,7 +5,7 @@ A no-install spelling practice and competition app for the Thanksgiving Weekend 
 ## Run it
 
 1. Apply [`supabase/migrations/20261128000000_wordwell_app_state.sql`](./supabase/migrations/20261128000000_wordwell_app_state.sql) in the Supabase SQL Editor.
-2. Create the first account using **Create a student account**. Supabase's default mailer only sends to addresses on the project team and is limited to 2 emails per hour. To send confirmations to student addresses, configure a custom SMTP provider in **Authentication → Emails → SMTP Settings**; see [Supabase's SMTP setup guide](https://supabase.com/docs/guides/auth/auth-smtp). If an earlier confirmation link is broken or expired, use **Resend confirmation email** and open the newest message.
+2. Create the first account using **Create a student account**. Email confirmation is temporarily disabled so new accounts can sign in without email delivery. Before using the app for public student accounts, configure a custom SMTP provider and re-enable **Confirm email** in **Authentication → Sign In / Providers**; see [Supabase's SMTP setup guide](https://supabase.com/docs/guides/auth/auth-smtp).
 3. In the Supabase SQL Editor, promote that account to the initial admin by replacing the email below and running:
 
    ```sql
@@ -66,6 +66,7 @@ Plain HTML, CSS, and JavaScript with Supabase JS loaded from jsDelivr; no build 
 
 ## Known limitations
 
+- Email confirmation is temporarily disabled, so email addresses are not verified at signup. Configure SMTP and re-enable confirmation before public use.
 - New accounts are students by default. Promote the initial admin and assign organizer/judge roles through the Supabase SQL Editor as described above.
 - The app stores shared participant, word, and competition data in one JSONB row. Simultaneous changes are not merged; a stale browser must refresh before saving again.
 - Practice sessions are stored in that row but returned only to the corresponding signed-in user through the role-filtered workspace RPC.
