@@ -56,6 +56,8 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .topbar-right { display: flex; align-items: center; gap: 17px; }
 .saved-indicator { display: flex; align-items: center; gap: 6px; color: #8e9992; font-size: 10px; }
 .saved-indicator i { width: 6px; height: 6px; border-radius: 50%; background: #71ac7d; }
+.saved-indicator.error { color: #a64e43; }
+.saved-indicator.error i { background: #a64e43; }
 .icon-button { border: 1px solid #e8ece7; background: #fff; color: #7c8980; width: 29px; height: 29px; border-radius: 8px; font-size: 17px; }
 .view { display: none; padding: 34px 0 12px; animation: appear .24s ease; }
 .view.active { display: block; }

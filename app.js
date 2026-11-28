@@ -1,12 +1,4 @@
-const STORAGE_KEY = "wordwell-spelling-studio-v1";
 const MIN_COMPETITION_PARTICIPANTS = 2;
-const DEMO_ACCOUNTS = {
-  admin: { email: "admin@wordwell.demo", password: "admin123", name: "Alex Morgan", label: "Administrator" },
-  organizer: { email: "organizer@wordwell.demo", password: "organize123", name: "Jordan Williams", label: "Organizer" },
-  judge: { email: "judge@wordwell.demo", password: "judge123", name: "Casey Taylor", label: "Judge" },
-  student: { email: "student@wordwell.demo", password: "student123", name: "Avery Brooks", label: "Student", participantId: "WW-104" }
-};
-
 const demoParticipants = [
   { id: "WW-104", name: "Avery Brooks", grade: "5", color: "coral" },
   { id: "WW-208", name: "Kai Bennett", grade: "6", color: "blue" },
@@ -42,24 +34,21 @@ function freshState() {
   };
 }
 
-function loadState() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return freshState();
-    const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed.participants) || !Array.isArray(parsed.words) ||
-        !Array.isArray(parsed.practiceSessions)) throw new Error("Saved data is incomplete.");
-    return { ...freshState(), ...parsed };
-  } catch (error) {
-    console.error("Could not load saved Wordwell data.", error);
-    return freshState();
-  }
-}
-
-let state = loadState();
+const supabaseClient = window.supabase?.createClient
+  ? window.supabase.createClient(
+    window.WORDWELL_SUPABASE_URL,
+    window.WORDWELL_SUPABASE_PUBLISHABLE_KEY
+  )
+  : null;
+let state = freshState();
+let stateRevision = null;
+let databaseReady = false;
+let saveBlocked = false;
+let saveQueue = Promise.resolve(true);
 let activeView = "overview";
 let practiceRun = null;
-let currentUser = loadSession();
+let currentUser = null;
+let signUpMode = false;
 let toastTimer;
 let confirmationAction = null;
 let pendingVoiceListener = null;
@@ -67,28 +56,107 @@ let pendingVoiceTimeout = null;
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
-function persist() {
+function setDatabaseStatus(message, failed = false) {
+  const indicator = $(".saved-indicator");
+  indicator.innerHTML = `<i></i> ${escapeHtml(message)}`;
+  indicator.classList.toggle("error", failed);
+}
+
+function isValidState(value) {
+  return value && Array.isArray(value.participants) && Array.isArray(value.words) &&
+    Array.isArray(value.practiceSessions);
+}
+
+async function selectWorkspace() {
+  const { data, error } = await supabaseClient.rpc("wordwell_get_workspace");
+  if (error) throw error;
+  return data;
+}
+
+async function loadAuthenticatedUser(authUser) {
+  const { data: profile, error: profileError } = await supabaseClient
+    .from("wordwell_profiles")
+    .select("user_id, role, display_name, participant_id")
+    .eq("user_id", authUser.id)
+    .single();
+  if (profileError) throw profileError;
+  const labels = { admin: "Administrator", organizer: "Organizer", judge: "Judge", student: "Student" };
+  if (!labels[profile.role]) throw new Error("Your Wordwell account has no valid role. Contact an administrator.");
+  currentUser = {
+    id: authUser.id,
+    role: profile.role,
+    name: profile.display_name || authUser.email.split("@")[0],
+    participantId: profile.participant_id
+  };
+  const workspace = await selectWorkspace();
+  if (!workspace || !isValidState(workspace.state) || !Number.isInteger(workspace.revision)) {
+    throw new Error("The shared Wordwell database has no valid workspace state.");
+  }
+  state = { ...freshState(), ...workspace.state };
+  stateRevision = workspace.revision;
+  databaseReady = true;
+  saveBlocked = false;
+  setDatabaseStatus("Saved to Supabase");
+  $("#login-error").textContent = "";
+  $("#app-shell").classList.remove("hidden");
+  $("#login-screen").classList.add("hidden");
+  renderOverview();
+  applyRole();
+  const initialView = profile.role === "student" ? "practice"
+    : profile.role === "judge" || profile.role === "organizer" ? "competition" : "overview";
+  navigate(initialView);
+}
+
+async function initializeDatabase() {
+  setDatabaseStatus("Connecting to Supabase…");
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    $(".saved-indicator").innerHTML = "<i></i> Saved in this browser";
-    return true;
+    if (!supabaseClient) throw new Error("Supabase JS did not load.");
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    if (!data.session) {
+      databaseReady = false;
+      currentUser = null;
+      setDatabaseStatus("Sign in to connect");
+      $("#login-screen").classList.remove("hidden");
+      $("#app-shell").classList.add("hidden");
+      return;
+    }
+    await loadAuthenticatedUser(data.session.user);
   } catch (error) {
-    console.error("Could not save Wordwell data.", error);
-    $(".saved-indicator").textContent = "Could not save";
-    showToast("Saving failed. Check this browser's storage settings.");
-    return false;
+    console.error("Could not connect to the Wordwell Supabase database.", error);
+    currentUser = null;
+    databaseReady = false;
+    setDatabaseStatus("Database unavailable", true);
+    $("#login-error").textContent = error.message || "Could not connect to Supabase. Apply the database migration and check the project settings.";
+    $("#login-screen").classList.remove("hidden");
+    $("#app-shell").classList.add("hidden");
   }
 }
 
-function loadSession() {
-  try {
-    const saved = sessionStorage.getItem("wordwell-demo-session");
-    const session = saved ? JSON.parse(saved) : null;
-    return session && DEMO_ACCOUNTS[session.role] ? session : null;
-  } catch (error) {
-    console.error("Could not restore the demo sign-in.", error);
-    return null;
-  }
+function persist() {
+  const snapshot = structuredClone(state);
+  saveQueue = saveQueue.then(async () => {
+    if (!databaseReady || stateRevision === null) throw new Error("The database connection is not ready.");
+    if (saveBlocked) throw new Error("This workspace changed elsewhere. Refresh before saving again.");
+    const { data, error } = await supabaseClient.rpc("wordwell_update_workspace", {
+      p_state: snapshot,
+      p_expected_revision: stateRevision
+    });
+    if (error) throw error;
+    if (!Number.isInteger(data)) {
+      saveBlocked = true;
+      throw new Error("The shared workspace changed elsewhere. Refresh before making more changes.");
+    }
+    stateRevision = data;
+    setDatabaseStatus("Saved to Supabase");
+    return true;
+  }).catch(error => {
+    console.error("Could not save Wordwell data to Supabase.", error);
+    setDatabaseStatus("Could not save", true);
+    showToast(error.message || "Saving to Supabase failed. Check your connection and try again.");
+    return false;
+  });
+  return saveQueue;
 }
 
 function canAccessView(view) {
@@ -103,6 +171,10 @@ function canAccessView(view) {
 }
 
 function requireRole(roles, message = "Your role does not have permission to do that.") {
+  if (saveBlocked) {
+    showToast("Refresh the page before making more changes.");
+    return false;
+  }
   if (currentUser && roles.includes(currentUser.role)) return true;
   showToast(message);
   return false;
@@ -113,9 +185,10 @@ function applyRole() {
   $("#login-screen").classList.toggle("hidden", Boolean(currentUser));
   $("#app-shell").classList.toggle("hidden", !currentUser);
   if (!currentUser) return;
-  const label = DEMO_ACCOUNTS[role].label;
+  const labels = { admin: "Administrator", organizer: "Organizer", judge: "Judge", student: "Student" };
+  const label = labels[role];
   const participant = state.participants.find(person => person.id === currentUser.participantId);
-  currentUser.name = role === "student" && participant ? participant.name : DEMO_ACCOUNTS[role].name;
+  currentUser.name = role === "student" && participant ? participant.name : currentUser.name;
   $("#sidebar-user").textContent = currentUser.name;
   $("#sidebar-role").textContent = label;
   $("#sidebar-avatar").textContent = initials(currentUser.name);
@@ -139,44 +212,66 @@ function applyRole() {
   }
 }
 
-function signIn(email, password) {
-  const matching = Object.entries(DEMO_ACCOUNTS).find(([, account]) =>
-    account.email === email.trim().toLowerCase() && account.password === password
-  );
-  if (!matching) {
-    $("#login-error").textContent = "That email and password do not match a demo account.";
-    return;
-  }
-  const [role, account] = matching;
-  currentUser = { role, name: account.name, participantId: account.participantId || null };
+async function signIn(email, password) {
   try {
-    sessionStorage.setItem("wordwell-demo-session", JSON.stringify(currentUser));
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw error;
+    if (!data.user) throw new Error("Supabase did not return a signed-in user.");
+    await loadAuthenticatedUser(data.user);
   } catch (error) {
-    console.error("Could not save the demo sign-in.", error);
-    $("#login-error").textContent = "This browser could not save the sign-in session.";
+    console.error("Could not sign in to Wordwell.", error);
+    $("#login-error").textContent = error.message || "Sign-in failed. Check your email and password.";
     currentUser = null;
-    return;
+    databaseReady = false;
   }
-  $("#login-error").textContent = "";
-  activeView = "overview";
-  renderOverview();
-  applyRole();
-  const initialView = role === "student" ? "practice" : role === "judge" || role === "organizer" ? "competition" : "overview";
-  navigate(initialView);
 }
 
-function signOut() {
+async function signUp(email, password, displayName) {
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { display_name: displayName.trim() } }
+    });
+    if (error) throw error;
+    if (!data.session) {
+      $("#login-error").textContent = "Check your email to confirm the new student account, then sign in.";
+      return;
+    }
+    await loadAuthenticatedUser(data.user);
+    showToast("Student account created. An administrator can assign its role and participant profile.");
+  } catch (error) {
+    console.error("Could not create the Wordwell account.", error);
+    $("#login-error").textContent = error.message || "Account creation failed.";
+  }
+}
+
+function setSignUpMode(enabled) {
+  signUpMode = enabled;
+  $("#signup-name-field").classList.toggle("hidden", !enabled);
+  $("#login-submit").textContent = enabled ? "Create student account" : "Sign in";
+  $("#toggle-signup").textContent = enabled ? "Already have an account? Sign in" : "Create a student account";
+  $("#login-subtitle").textContent = enabled
+    ? "New accounts start with the student role. An administrator assigns other roles."
+    : "Sign in with the email and password for your Wordwell account.";
+}
+
+async function signOut() {
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) {
+    console.error("Could not sign out of Wordwell.", error);
+    showToast("Sign out failed. Please try again.");
+    return;
+  }
   currentUser = null;
   practiceRun = null;
-  try {
-    sessionStorage.removeItem("wordwell-demo-session");
-  } catch (error) {
-    console.error("Could not clear the demo sign-in.", error);
-  }
+  databaseReady = false;
   $("#app-shell").classList.add("hidden");
   $("#login-screen").classList.remove("hidden");
   $("#login-form").reset();
+  setSignUpMode(false);
   $("#login-error").textContent = "";
+  setDatabaseStatus("Sign in to connect");
 }
 
 function escapeHtml(value) {
@@ -333,7 +428,7 @@ function canEditWordBank() {
   return true;
 }
 
-function addWord(event) {
+async function addWord(event) {
   event.preventDefault();
   if (!canEditWordBank()) return;
   const spelling = $("#new-word-spelling").value.trim();
@@ -352,7 +447,7 @@ function addWord(event) {
     id = `W-C-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   } while (state.words.some(word => word.id === id));
   state.words.push({ id, spelling, grade, difficulty });
-  if (!persist()) {
+  if (!await persist()) {
     state.words = state.words.filter(word => word.id !== id);
     renderWords();
     return;
@@ -373,14 +468,14 @@ function removeWord(wordId) {
     "Remove this word?",
     `${word.spelling} will no longer be used in practice or future competitions. Saved competition history will remain.`,
     "Remove word",
-    () => {
+    async () => {
       if (!canEditWordBank()) return;
       if (!state.words.some(item => item.id === wordId)) {
         return showToast("That word is no longer in the word bank.");
       }
       const previousWords = state.words;
       state.words = previousWords.filter(item => item.id !== wordId);
-      if (!persist()) {
+      if (!await persist()) {
         state.words = previousWords;
         renderWords();
         return;
@@ -396,9 +491,6 @@ function removeParticipant(participantId) {
   if (!requireRole(["admin", "organizer"])) return;
   const participant = state.participants.find(person => person.id === participantId);
   if (!participant) return showToast("That participant is no longer on the roster.");
-  if (participant.id === DEMO_ACCOUNTS.student.participantId) {
-    return showToast("This participant is linked to the demo student login and cannot be removed.");
-  }
   if (state.competition?.status !== "complete" &&
       state.competition?.entries?.some(entry => entry.participantId === participantId)) {
     return showToast("Cancel or finish the current competition before removing one of its spellers.");
@@ -407,9 +499,13 @@ function removeParticipant(participantId) {
     "Remove this speller?",
     `${participant.name} will be removed from the roster. Saved practice sessions and competition results will remain.`,
     "Remove speller",
-    () => {
-      state.participants = state.participants.filter(person => person.id !== participantId);
-      persist();
+    async () => {
+      const previousParticipants = state.participants;
+      state.participants = previousParticipants.filter(person => person.id !== participantId);
+      if (!await persist()) {
+        state.participants = previousParticipants;
+        return;
+      }
       renderParticipants();
       renderOverview();
       renderPracticeView();
@@ -514,15 +610,21 @@ function renderPracticeQuestion(feedback = "") {
   });
 }
 
-function finishPractice() {
+async function finishPractice() {
   const participant = state.participants.find(person => person.id === practiceRun.participantId);
   const session = {
-    id: `PS-${Date.now()}`, participantId: participant.id, name: participant.name,
+    id: `PS-${Date.now()}`, ownerId: currentUser.id, participantId: participant.id, name: participant.name,
     score: practiceRun.score, total: practiceRun.words.length,
     difficulty: practiceRun.difficulty, date: new Date().toISOString()
   };
-  state.practiceSessions.unshift(session);
-  persist();
+  const previousSessions = state.practiceSessions;
+  state.practiceSessions = [session, ...previousSessions];
+  if (!await persist()) {
+    state.practiceSessions = previousSessions;
+    practiceRun = null;
+    renderPracticeView();
+    return;
+  }
   $("#practice-play").classList.add("hidden");
   const result = $("#practice-result");
   result.classList.remove("hidden");
@@ -533,8 +635,9 @@ function finishPractice() {
   practiceRun = null;
 }
 
-function createCompetition(data) {
+async function createCompetition(data) {
   if (!requireRole(["admin", "organizer"])) return;
+  const previousCompetition = state.competition;
   state.competition = {
     id: `C-${Date.now()}`, title: data.title, grade: data.grade,
     difficulty: data.difficulty, status: "ready", round: 1, turnIndex: 0,
@@ -542,7 +645,10 @@ function createCompetition(data) {
     attempts: [], usedWordIds: [], currentWordId: null, winnerId: null,
     resolution: null, createdAt: new Date().toISOString()
   };
-  persist();
+  if (!await persist()) {
+    state.competition = previousCompetition;
+    return;
+  }
   renderCompetition();
   showToast("Competition created. Your rules are ready.");
 }
@@ -554,23 +660,23 @@ function currentEntry() {
   return active[competition.turnIndex] || null;
 }
 
-function nextWord() {
+async function nextWord() {
   const competition = state.competition;
   const word = pickWords(competition.difficulty, 1, competition.usedWordIds)[0];
   if (!word) {
     competition.currentWordId = null;
-    persist();
+    if (!await persist()) return;
     renderCompetition();
     return;
   }
   competition.currentWordId = word.id;
   competition.usedWordIds.push(word.id);
-  persist();
+  if (!await persist()) return;
   renderCompetition();
   speakWord(word.spelling);
 }
 
-function startCompetition() {
+async function startCompetition() {
   if (!requireRole(["admin", "organizer", "judge"])) return;
   const competition = state.competition;
   if (!competition || competition.status !== "ready") return;
@@ -583,10 +689,10 @@ function startCompetition() {
   competition.status = "live";
   competition.round = 1;
   competition.turnIndex = 0;
-  nextWord();
+  await nextWord();
 }
 
-function recordCompetitionResult(correct) {
+async function recordCompetitionResult(correct) {
   if (!requireRole(["admin", "organizer", "judge"])) return;
   const competition = state.competition;
   const activeBeforeTurn = competition?.entries.filter(item => item.status === "active") || [];
@@ -619,15 +725,15 @@ function recordCompetitionResult(correct) {
   }
   competition.currentWordId = null;
   if (competition.status === "live") {
-    nextWord();
+    await nextWord();
   } else {
-    persist();
+    if (!await persist()) return;
     renderCompetition();
   }
   renderParticipants();
 }
 
-function reuseWordsForCompetition() {
+async function reuseWordsForCompetition() {
   if (!requireRole(["admin", "organizer", "judge"])) return;
   const competition = state.competition;
   if (!competition || competition.status !== "live") return;
@@ -641,13 +747,13 @@ function reuseWordsForCompetition() {
     participantName: state.participants.find(person => person.id === currentEntry()?.participantId)?.name,
     correct: null, sequence: competition.attempts.length + 1, date: new Date().toISOString()
   });
-  persist();
+  if (!await persist()) return;
   renderCompetition();
   speakWord(word.spelling);
   showToast("Word reuse override logged in competition history.");
 }
 
-function completeChampionshipTurn(correct) {
+async function completeChampionshipTurn(correct) {
   if (!requireRole(["admin", "organizer", "judge"])) return;
   const competition = state.competition;
   const entry = currentEntry();
@@ -667,7 +773,7 @@ function completeChampionshipTurn(correct) {
     ? `${participant.name} won by spelling the championship word correctly.`
     : "No champion: the last remaining speller missed the championship word.";
   competition.currentWordId = null;
-  persist();
+  if (!await persist()) return;
   renderCompetition();
   renderParticipants();
 }
@@ -680,14 +786,14 @@ function requestCompetitionEnd() {
     "End competition without a winner?",
     "This will safely stop the competition and save its current results without declaring a champion.",
     "End competition",
-    () => {
+    async () => {
       if (state.competition !== competition || competition.status !== "live") {
         return showToast("The competition is no longer live.");
       }
       competition.status = "complete";
       competition.resolution = "Ended before a champion was determined.";
       competition.currentWordId = null;
-      persist();
+      if (!await persist()) return;
       renderCompetition();
     }
   );
@@ -810,15 +916,19 @@ function renderCompletedCompetition(competition) {
   ).join("");
   return `<section class="panel results-card"><div class="live-top"><div><span class="eyebrow">COMPETITION RESULTS</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p class="competition-meta">${escapeHtml(competition.grade)} · ${new Date(competition.createdAt).toLocaleDateString()}</p></div><span class="round-chip">COMPLETE</span></div>
     ${winnerName ? `<div class="winner-banner"><div class="trophy">🏆</div><small>CHAMPION</small><strong>${escapeHtml(winnerName)}</strong><p>Won by spelling the championship word correctly.</p></div>` : `<div class="exhausted-box"><strong>No champion declared</strong>${escapeHtml(competition.resolution || "Competition ended without a winner.")}</div>`}
-    <div class="panel-heading" style="margin:18px 0 10px"><div><h2>Saved answer history</h2><p>${competition.attempts.filter(item => item.correct !== null).length} official answers · persisted in this browser</p></div></div>
+    <div class="panel-heading" style="margin:18px 0 10px"><div><h2>Saved answer history</h2><p>${competition.attempts.filter(item => item.correct !== null).length} official answers · saved to Supabase</p></div></div>
     <div class="table-wrap"><table><thead><tr><th>SPELLER</th><th>ROUND</th><th>WORD</th><th>RESULT</th></tr></thead><tbody>${rows || `<tr><td colspan="4">No official answers were recorded.</td></tr>`}</tbody></table></div>
     ${["admin", "organizer"].includes(currentUser?.role) ? `<div style="margin-top:18px"><button class="primary-button" id="new-competition">Create another competition <span>→</span></button></div>` : ""}</section>`;
 }
 
-function resetCompetition() {
+async function resetCompetition() {
   if (!requireRole(["admin", "organizer"])) return;
+  const previousCompetition = state.competition;
   state.competition = null;
-  persist();
+  if (!await persist()) {
+    state.competition = previousCompetition;
+    return;
+  }
   renderCompetition();
 }
 
@@ -829,7 +939,7 @@ $("#open-add-participant").addEventListener("click", () => {
   if (requireRole(["admin", "organizer"])) $("#participant-dialog").showModal();
 });
 $("#cancel-participant").addEventListener("click", () => $("#participant-dialog").close());
-$("#participant-form").addEventListener("submit", event => {
+$("#participant-form").addEventListener("submit", async event => {
   event.preventDefault();
   if (!requireRole(["admin", "organizer"])) return;
   const name = $("#new-name").value.trim();
@@ -837,8 +947,12 @@ $("#participant-form").addEventListener("submit", event => {
   if (!name || !Number.isInteger(grade) || grade < 1 || grade > 12) return showToast("Enter a name and a grade from 1 to 12.");
   const id = `WW-${Math.floor(100 + Math.random() * 900)}-${Date.now().toString().slice(-3)}`;
   const color = Object.keys(palettes)[state.participants.length % Object.keys(palettes).length];
-  state.participants.push({ id, name, grade: String(grade), color });
-  persist();
+  const previousParticipants = state.participants;
+  state.participants = [...previousParticipants, { id, name, grade: String(grade), color }];
+  if (!await persist()) {
+    state.participants = previousParticipants;
+    return;
+  }
   $("#participant-dialog").close();
   $("#participant-form").reset();
   renderParticipants();
@@ -868,12 +982,16 @@ $("#confirmation-accept").addEventListener("click", () => {
   $("#confirmation-dialog").close();
   if (action) action();
 });
-$("#reset-demo").addEventListener("click", () => {
+$("#reset-demo").addEventListener("click", async () => {
   if (!requireRole(["admin"])) return;
-  if (!window.confirm("Restore the original fictional demo participants, word bank, and clear all saved sessions and competitions?")) return;
-  state = freshState();
+  if (!window.confirm("Restore the original fictional participants and word bank and clear competition results? Private practice histories are retained.")) return;
+  const previousState = state;
+  state = { ...freshState(), practiceSessions: previousState.practiceSessions };
   practiceRun = null;
-  persist();
+  if (!await persist()) {
+    state = previousState;
+    return;
+  }
   renderOverview();
   navigate(activeView);
   showToast("Demo data restored.");
@@ -881,22 +999,23 @@ $("#reset-demo").addEventListener("click", () => {
 
 $("#login-form").addEventListener("submit", event => {
   event.preventDefault();
-  signIn($("#login-email").value, $("#login-password").value);
+  if (signUpMode) {
+    const displayName = $("#signup-name").value.trim();
+    if (!displayName) {
+      $("#login-error").textContent = "Enter your display name to create an account.";
+      return;
+    }
+    signUp($("#login-email").value, $("#login-password").value, displayName);
+  } else {
+    signIn($("#login-email").value, $("#login-password").value);
+  }
 });
-$$("[data-demo-role]").forEach(button => button.addEventListener("click", () => {
-  const account = DEMO_ACCOUNTS[button.dataset.demoRole];
-  $("#login-email").value = account.email;
-  $("#login-password").value = account.password;
+$("#toggle-signup").addEventListener("click", () => {
+  setSignUpMode(!signUpMode);
   $("#login-error").textContent = "";
-  $("#login-email").focus();
-}));
+  (signUpMode ? $("#signup-name") : $("#login-email")).focus();
+});
 $("#sidebar-logout").addEventListener("click", signOut);
 $("#top-logout").addEventListener("click", signOut);
 
-renderOverview();
-if (currentUser) {
-  applyRole();
-  const initialView = currentUser.role === "student" ? "practice"
-    : currentUser.role === "judge" || currentUser.role === "organizer" ? "competition" : "overview";
-  navigate(initialView);
-}
+initializeDatabase();
