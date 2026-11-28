@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=student-roster-1">
+    <link rel="stylesheet" href="styles.css?v=student-roster-add-1">
   </head>
   <body>
     <section class="login-screen" id="login-screen">
@@ -194,7 +194,7 @@
               <div class="student-account-actions"><span id="signed-in-student-count" class="count-chip">0 students</span><button class="secondary-button" id="refresh-student-list" type="button">Refresh</button></div>
             </div>
             <p id="student-account-status" class="account-status" role="status">Open this page to load signed-in students.</p>
-            <div class="table-wrap"><table><thead><tr><th>STUDENT</th><th>ROSTER ID</th></tr></thead><tbody id="signed-in-student-table"></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>STUDENT</th><th>ROSTER ID</th><th data-roles="admin,organizer">ACTION</th></tr></thead><tbody id="signed-in-student-table"></tbody></table></div>
           </div>
           <div class="privacy-note"><span>♡</span><div><strong>Privacy first</strong><p>Signed-in students are shown by display name and roster link only; their email addresses are not displayed here.</p></div></div>
         </section>
@@ -258,6 +258,27 @@
         <div class="modal-actions"><button type="button" class="secondary-button" id="cancel-participant">Cancel</button><button type="submit" class="primary-button">Add speller</button></div>
       </form>
     </dialog>
+    <dialog id="student-roster-dialog" class="modal">
+      <form method="dialog" id="student-roster-form">
+        <button type="button" class="modal-close" id="close-student-roster" aria-label="Close">×</button>
+        <div class="eyebrow"><span class="sparkle">✦</span> NEW SPELLING BEE STAR</div>
+        <h2>Add student to roster</h2>
+        <p>Choose a grade for <strong id="student-roster-name">Student</strong>.</p>
+        <label>Grade
+          <select id="student-roster-grade" required>
+            <option value="" selected disabled>Choose a grade</option>
+            <option value="1">Grade 1</option><option value="2">Grade 2</option><option value="3">Grade 3</option>
+            <option value="4">Grade 4</option><option value="5">Grade 5</option><option value="6">Grade 6</option>
+            <option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option>
+            <option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" id="cancel-student-roster">Cancel</button>
+          <button type="submit" class="primary-button" id="student-roster-submit">Add to roster</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="confirmation-dialog" class="modal" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
       <div class="eyebrow"><span class="sparkle">✦</span> PLEASE CONFIRM</div>
       <h2 id="confirmation-title"></h2>
@@ -269,6 +290,6 @@
     </dialog>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="app.js?v=student-roster-1"></script>
+    <script src="app.js?v=student-roster-add-1"></script>
   </body>
 </html>

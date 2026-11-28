@@ -14,13 +14,7 @@ A no-install spelling practice and competition app for the Thanksgiving Weekend 
    where user_id = (select id from auth.users where email = lower('admin@example.com'));
    ```
 
-4. Create accounts for organizers, judges, and students from the sign-in screen. New accounts are students by default. After promoting the first admin, use **User roles** in Wordwell to change account roles. Signed-in student accounts appear in the **Participants** view for admins, organizers, and judges. To connect a student account to an existing roster participant so the student can practice under that profile, run this in the Supabase SQL Editor:
-
-   ```sql
-   update public.wordwell_profiles
-   set participant_id = 'WW-104'
-   where user_id = (select id from auth.users where email = lower('student@example.com'));
-   ```
+4. Create accounts for organizers, judges, and students from the sign-in screen. New accounts are students by default. After promoting the first admin, use **User roles** in Wordwell to change account roles. Signed-in students appear in **Participants** for admins, organizers, and judges. Admins and organizers can choose **Add to roster** and select a grade; Wordwell creates a participant and links the student account for practice.
 
 5. Serve this folder with any static file server and open `index.html`.
 6. The migration seeds the database with five fictional participants and a 36-word grade/difficulty bank.
@@ -49,6 +43,7 @@ The app is published from the `main` branch root at <https://sabrin235.github.io
 - Words are read aloud in practice and during competitions using the browser's built-in speech synthesis. The **Hear word aloud** control replays the current word.
 - Administrators and organizers can remove roster participants. A participant in a ready/live competition cannot be removed until that competition is canceled or finished. A participant linked to a student account cannot be removed until an admin unassigns that account; completed competition history remains available after removing other participants.
 - Admins, organizers, and judges can view student accounts that have signed in from the **Participants** view. Only student display names and linked roster IDs are shown; email addresses are not exposed there.
+- Admins and organizers can add signed-in students directly from that view. Selecting a grade creates a roster participant and links the account in one database transaction; judges can view the list but cannot add students.
 - Administrators and organizers can add or remove words from one shared grade/difficulty word bank. The same words are used by practice and competitions; edits are blocked while a competition is live, and saved competition history remains intact after removal.
 
 ## Competition rules and word-pool safety

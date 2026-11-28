@@ -52,6 +52,7 @@ let currentUser = null;
 let signUpMode = false;
 let adminAccounts = [];
 let signedInStudents = [];
+let pendingStudentId = null;
 let toastTimer;
 let confirmationAction = null;
 let pendingVoiceListener = null;
@@ -485,7 +486,7 @@ async function loadSignedInStudents() {
     return;
   }
   if (!Array.isArray(data) || data.some(student =>
-    !student || typeof student.display_name !== "string" ||
+    !student || typeof student.user_id !== "string" || typeof student.display_name !== "string" ||
     (student.participant_id !== null && typeof student.participant_id !== "string")
   )) {
     console.error("The signed-in student response was invalid.", data);
@@ -498,6 +499,7 @@ async function loadSignedInStudents() {
 }
 
 function renderSignedInStudents() {
+  const canAddStudents = ["admin", "organizer"].includes(currentUser?.role);
   $("#signed-in-student-count").textContent =
     `${signedInStudents.length} student${signedInStudents.length === 1 ? "" : "s"}`;
   $("#student-account-status").textContent =
@@ -508,8 +510,95 @@ function renderSignedInStudents() {
       <td>${student.participant_id
         ? escapeHtml(student.participant_id)
         : `<span class="status-pill">Not linked</span>`}</td>
+      ${canAddStudents ? `<td>${student.participant_id
+        ? `<span class="status-pill">Added</span>`
+        : `<button class="secondary-button" type="button" data-add-student-to-roster="${escapeHtml(student.user_id)}">Add to roster</button>`}</td>` : ""}
     </tr>
-  `).join("") || `<tr><td colspan="2" class="word-empty">No students have signed in yet.</td></tr>`;
+  `).join("") || `<tr><td colspan="${canAddStudents ? 3 : 2}" class="word-empty">No students have signed in yet.</td></tr>`;
+}
+
+function openStudentRosterDialog(userId) {
+  if (!requireRole(["admin", "organizer"])) return;
+  const student = signedInStudents.find(item => item.user_id === userId);
+  if (!student) return showToast("Refresh the student list and try again.");
+  if (student.participant_id) return showToast("This student is already linked to a roster participant.");
+  pendingStudentId = student.user_id;
+  $("#student-roster-name").textContent = student.display_name || "Student";
+  $("#student-roster-grade").value = "";
+  $("#student-roster-dialog").showModal();
+}
+
+async function addSignedInStudentToRoster(student, grade) {
+  if (!requireRole(["admin", "organizer"])) return false;
+  if (!Number.isInteger(grade) || grade < 1 || grade > 12) {
+    showToast("Choose a grade from 1 to 12.");
+    return false;
+  }
+  if (student.participant_id) {
+    showToast("This student is already linked to a roster participant.");
+    return false;
+  }
+  if (!databaseReady || stateRevision === null) {
+    showToast("Wait for the workspace to finish loading before adding a student.");
+    return false;
+  }
+  const lastSaveSucceeded = await saveQueue;
+  if (!lastSaveSucceeded || saveBlocked) {
+    showToast("Refresh the workspace before adding a student to the roster.");
+    return false;
+  }
+
+  const submitButton = $("#student-roster-submit");
+  submitButton.disabled = true;
+  const { data, error } = await supabaseClient.rpc("wordwell_staff_add_student_to_roster", {
+    p_user_id: student.user_id,
+    p_grade: grade
+  });
+  if (error) {
+    console.error("Could not add the signed-in student to the roster.", error);
+    submitButton.disabled = false;
+    showToast(error.message || "Could not add the student to the roster. Try again.");
+    return false;
+  }
+  const result = Array.isArray(data) && data.length === 1 &&
+    typeof data[0].participant_id === "string" && Number.isInteger(data[0].revision)
+    ? data[0]
+    : null;
+  if (!result) {
+    console.error("The student roster update response was invalid.", data);
+    submitButton.disabled = false;
+    saveBlocked = true;
+    setDatabaseStatus("Refresh required", true);
+    showToast("The student may have been added. Refresh the workspace before making more changes.");
+    return false;
+  }
+
+  const { data: workspace, error: workspaceError } = await supabaseClient.rpc("wordwell_get_workspace");
+  if (workspaceError || !workspace || !isValidState(workspace.state) ||
+      !Number.isInteger(workspace.revision) || workspace.revision < result.revision ||
+      !workspace.state.participants.some(person => person.id === result.participant_id)) {
+    console.error("The roster was updated but could not be refreshed.", workspaceError || workspace);
+    submitButton.disabled = false;
+    saveBlocked = true;
+    setDatabaseStatus("Refresh required", true);
+    showToast("The student was added, but the roster could not be refreshed. Reload before continuing.");
+    return false;
+  }
+
+  state = { ...freshState(), ...workspace.state };
+  stateRevision = workspace.revision;
+  databaseReady = true;
+  saveBlocked = false;
+  setDatabaseStatus("Saved to Supabase");
+  renderParticipants();
+  renderOverview();
+  renderPracticeView();
+  submitButton.disabled = false;
+  $("#student-roster-dialog").close();
+  pendingStudentId = null;
+  showToast(`${student.display_name || "Student"} added to the participant roster.`);
+  await loadSignedInStudents();
+  return true;
 }
 
 function renderWords() {
@@ -1242,6 +1331,24 @@ $("#word-table").addEventListener("click", event => {
 });
 $("#refresh-account-list").addEventListener("click", loadAdminAccounts);
 $("#refresh-student-list").addEventListener("click", loadSignedInStudents);
+$("#signed-in-student-table").addEventListener("click", event => {
+  const button = event.target.closest("[data-add-student-to-roster]");
+  if (button) openStudentRosterDialog(button.dataset.addStudentToRoster);
+});
+$("#cancel-student-roster").addEventListener("click", () => $("#student-roster-dialog").close());
+$("#close-student-roster").addEventListener("click", () => $("#student-roster-dialog").close());
+$("#student-roster-dialog").addEventListener("close", () => {
+  pendingStudentId = null;
+  $("#student-roster-form").reset();
+  $("#student-roster-submit").disabled = false;
+});
+$("#student-roster-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!requireRole(["admin", "organizer"])) return;
+  const student = signedInStudents.find(item => item.user_id === pendingStudentId);
+  if (!student) return showToast("Refresh the student list and try again.");
+  await addSignedInStudentToRoster(student, Number($("#student-roster-grade").value));
+});
 $("#account-table").addEventListener("click", event => {
   const button = event.target.closest("[data-save-account-role]");
   if (button) requestAdminAccountRoleChange(button);
