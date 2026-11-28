@@ -17,7 +17,7 @@ A no-install spelling practice and competition app for the Thanksgiving Weekend 
 4. Create accounts for organizers, judges, and students from the sign-in screen. New accounts are students by default. After promoting the first admin, use **User roles** in Wordwell to change account roles. Signed-in students appear in **Participants** for admins, organizers, and judges. Admins and organizers can choose **Add to roster** and select a grade; Wordwell creates a participant and links the student account for practice.
 
 5. Serve this folder with any static file server and open `index.html`.
-6. The migration seeds the database with five fictional participants and a 36-word grade/difficulty bank.
+6. The migration seeds the database with twelve fictional roster participants, one per grade from 1 through 12, and a 36-word grade/difficulty bank. These sample spellers are not sign-in accounts.
 7. Use **Practice** to choose a difficulty and session length. Submit each spelling to see feedback and a score.
 8. Use **Competition** to create a bee, select participants, and set a word level. Start it, hear the judge-only word read aloud, then record each answer. Use **Hear word aloud** to replay it.
 9. Admins and organizers can use **Words** to add or remove words for both practice and future competitions. Word changes are paused during a live competition.
@@ -33,10 +33,10 @@ The app is published from the `main` branch root at <https://sabrin235.github.io
 
 ## Implemented challenge requirements
 
-- **A01–A03:** Create participants with name, grade, unique ID; register them; display ready, active, eliminated, and winner states.
+- **A01–A03:** Create participants with name, grade 1–12, and unique ID; register them; display ready, active, eliminated, and winner states. The demo roster includes one fictional participant per grade.
 - **B01–B03:** Includes 36 grade- and difficulty-tagged words, chooses from the configured difficulty, and avoids repeated words in a competition.
 - **C01–C03:** Start a practice session, accept typed spellings, provide correct/incorrect feedback, and calculate the session score.
-- **D01–D03:** Create a titled, grade-level competition, register at least two participants, start the bee, and display its round.
+- **D01–D03:** Create a titled competition for mixed grades or any grade from 1–12, register at least two participants, start the bee, and display its round.
 - **E01–E05:** Show the current participant and judge-only word, record one result per turn, advance in visible roster order, eliminate after one miss, and end when one speller remains. Final placements are 1st, 2nd, and 3rd by fewest mistakes, then most correct answers, then later elimination; no extra final word is asked.
 - **F01–F04:** Display and save results, persist state across reloads, keep the competition answer out of the student practice flow, and validate common inputs.
 - **F06:** Responsive layout, semantic controls, visible keyboard focus, and status announcements.

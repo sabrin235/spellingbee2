@@ -1,10 +1,17 @@
 const MIN_COMPETITION_PARTICIPANTS = 2;
 const demoParticipants = [
+  { id: "WW-101", name: "Mina Lopez", grade: "1", color: "coral" },
+  { id: "WW-202", name: "Theo Park", grade: "2", color: "blue" },
+  { id: "WW-303", name: "Zara Shah", grade: "3", color: "purple" },
+  { id: "WW-404", name: "Liam Reed", grade: "4", color: "yellow" },
   { id: "WW-104", name: "Avery Brooks", grade: "5", color: "coral" },
   { id: "WW-208", name: "Kai Bennett", grade: "6", color: "blue" },
   { id: "WW-316", name: "Mila Chen", grade: "7", color: "purple" },
   { id: "WW-421", name: "Noah Rivera", grade: "8", color: "yellow" },
-  { id: "WW-537", name: "Sofia Patel", grade: "9", color: "green" }
+  { id: "WW-537", name: "Sofia Patel", grade: "9", color: "green" },
+  { id: "WW-1010", name: "Ethan Cole", grade: "10", color: "coral" },
+  { id: "WW-1111", name: "Ruby Chen", grade: "11", color: "blue" },
+  { id: "WW-1212", name: "Owen Ali", grade: "12", color: "purple" }
 ];
 
 const wordBank = [
@@ -1204,7 +1211,7 @@ function renderCompetitionSetup() {
     <section class="panel setup-card"><h2>Set up your bee</h2><p>Make the rules clear before the first word is called.</p>
       <form id="competition-form">
         <label>Competition title<input id="competition-title" required maxlength="60" placeholder="e.g. Friday Spelling Bee"></label>
-        <label>Grade level<select id="competition-grade"><option>Mixed grades</option>${[4,5,6,7,8,9,10,11,12].map(grade => `<option>Grade ${grade}</option>`).join("")}</select></label>
+        <label>Grade level<select id="competition-grade"><option>Mixed grades</option>${Array.from({ length: 12 }, (_, index) => index + 1).map(grade => `<option>Grade ${grade}</option>`).join("")}</select></label>
         <label>Word difficulty<select id="competition-difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option><option value="any">All levels</option></select></label>
         <label>Choose spellers (minimum 2)</label><div class="checkbox-list" id="competition-participants">${participants || `<span>No participants yet. Add spellers first.</span>`}</div>
         <button class="primary-button" type="submit">Create competition <span>→</span></button>
