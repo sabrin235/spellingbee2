@@ -31,7 +31,7 @@ A no-install spelling practice and competition app for the Thanksgiving Weekend 
 7. Use **Practice** to choose a difficulty and session length. Submit each spelling to see feedback and a score.
 8. Use **Competition** to create a bee, select participants, and set a word level. Start it, hear the judge-only word read aloud, then record each answer. Use **Hear word aloud** to replay it.
 9. Admins and organizers can use **Words** to add or remove words for both practice and future competitions. Word changes are paused during a live competition.
-10. Continue until the championship turn is offered. A correct championship answer determines the winner. Open the app in another browser to confirm it loads the same Supabase workspace.
+10. Continue regular rounds until one speller remains. That speller earns 1st place; 2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination. There is no extra final word. Open the app in another browser to confirm it loads the same Supabase workspace.
 
 Use the **↻** control in the top bar to restore the fictional participants and word bank and clear competition results. Individual practice histories are retained.
 
@@ -47,7 +47,7 @@ The app is published from the `main` branch root at <https://sabrin235.github.io
 - **B01–B03:** Includes 36 grade- and difficulty-tagged words, chooses from the configured difficulty, and avoids repeated words in a competition.
 - **C01–C03:** Start a practice session, accept typed spellings, provide correct/incorrect feedback, and calculate the session score.
 - **D01–D03:** Create a titled, grade-level competition, register at least two participants, start the bee, and display its round.
-- **E01–E05:** Show the current participant and judge-only word, record one result per turn, advance in visible roster order, eliminate after one miss, and require a correct championship word from the final speller. A missed championship word results in no champion; the app never awards a win simply because one speller remains.
+- **E01–E05:** Show the current participant and judge-only word, record one result per turn, advance in visible roster order, eliminate after one miss, and end when one speller remains. Final placements are 1st, 2nd, and 3rd by fewest mistakes, then most correct answers, then later elimination; no extra final word is asked.
 - **F01–F04:** Display and save results, persist state across reloads, keep the competition answer out of the student practice flow, and validate common inputs.
 - **F06:** Responsive layout, semantic controls, visible keyboard focus, and status announcements.
 - Words are read aloud in practice and during competitions using the browser's built-in speech synthesis. The **Hear word aloud** control replays the current word.
@@ -56,7 +56,7 @@ The app is published from the `main` branch root at <https://sabrin235.github.io
 
 ## Competition rules and word-pool safety
 
-The rules are shown before the bee starts: at least two spellers are required; one incorrect answer eliminates a speller; active participants take one turn per round in roster order; the last remaining speller must correctly spell one additional championship word; a miss on that word means no champion. Competition answers are displayed only in the organizer/judge interface.
+The rules are shown before the bee starts: at least two spellers are required; one incorrect answer eliminates a speller; active participants take one turn per round in roster order; play ends immediately when one speller remains. The last speller earns 1st place, and the next two places are ranked by fewest mistakes, then most correct answers, then later elimination. No extra final word is asked. Competition answers are displayed only in the organizer/judge interface.
 
 The app selects unused words from the configured difficulty and does not silently repeat them. If that pool is exhausted, the judge may explicitly log a word-reuse override or end the competition without a winner. Attempts, including logged override events, are retained in the competition record.
 

@@ -125,6 +125,11 @@ async function loadAuthenticatedUser(authUser) {
   databaseReady = true;
   saveBlocked = false;
   setDatabaseStatus("Saved to Supabase");
+  if (state.competition?.status === "live" &&
+      state.competition.entries.filter(entry => entry.status === "active").length <= 1) {
+    completeCompetition(state.competition, state.competition.entries.some(entry => entry.status === "active"));
+    if (!await persist()) throw new Error("Could not save the updated competition results.");
+  }
   $("#login-error").textContent = "";
   $("#app-shell").classList.remove("hidden");
   $("#login-screen").classList.add("hidden");
@@ -447,8 +452,10 @@ function renderOverview() {
 function renderParticipants() {
   $("#participant-count-chip").textContent = `${state.participants.length} speller${state.participants.length === 1 ? "" : "s"}`;
   $("#participant-table").innerHTML = state.participants.map(person => {
-    const status = state.competition?.entries?.find(entry => entry.participantId === person.id)?.status;
-    const label = status === "eliminated" ? "Eliminated" : status === "winner" ? "Winner" : "Ready";
+    const entry = state.competition?.entries?.find(item => item.participantId === person.id);
+    const place = entry?.place || state.competition?.placements?.find(item => item.participantId === person.id)?.place;
+    const label = place ? `${placeLabel(place)} place`
+      : entry?.status === "eliminated" ? "Eliminated" : entry?.status === "winner" ? "1st place" : "Ready";
     const actions = ["admin", "organizer"].includes(currentUser?.role)
       ? `<td><button class="remove-button" type="button" data-remove-participant="${escapeHtml(person.id)}" aria-label="Remove ${escapeHtml(person.name)}">Remove</button></td>`
       : "";
@@ -698,7 +705,7 @@ async function createCompetition(data) {
     id: `C-${Date.now()}`, title: data.title, grade: data.grade,
     difficulty: data.difficulty, status: "ready", round: 1, turnIndex: 0,
     entries: data.participantIds.map(participantId => ({ participantId, status: "active" })),
-    attempts: [], usedWordIds: [], currentWordId: null, winnerId: null,
+    attempts: [], usedWordIds: [], currentWordId: null, winnerId: null, placements: [],
     resolution: null, createdAt: new Date().toISOString()
   };
   if (!await persist()) {
@@ -714,6 +721,59 @@ function currentEntry() {
   if (!competition || competition.status !== "live") return null;
   const active = competition.entries.filter(entry => entry.status === "active");
   return active[competition.turnIndex] || null;
+}
+
+function getCompetitionStandings(competition) {
+  return competition.entries.map((entry, rosterIndex) => {
+    const participantAttempts = competition.attempts.filter(attempt =>
+      attempt.participantId === entry.participantId && (attempt.correct === true || attempt.correct === false)
+    );
+    const participant = state.participants.find(person => person.id === entry.participantId);
+    const lastAttemptSequence = participantAttempts.reduce(
+      (latest, attempt) => Math.max(latest, Number.isInteger(attempt.sequence) ? attempt.sequence : 0),
+      0
+    );
+    return {
+      participantId: entry.participantId,
+      participantName: participant?.name || participantAttempts[0]?.participantName || entry.participantId,
+      mistakes: participantAttempts.filter(attempt => attempt.correct === false).length,
+      correct: participantAttempts.filter(attempt => attempt.correct === true).length,
+      lastAttemptSequence,
+      rosterIndex
+    };
+  }).sort((a, b) =>
+    a.mistakes - b.mistakes ||
+    b.correct - a.correct ||
+    b.lastAttemptSequence - a.lastAttemptSequence ||
+    a.rosterIndex - b.rosterIndex
+  ).map((standing, index) => ({ ...standing, place: index + 1 }));
+}
+
+function placeLabel(place) {
+  const lastTwoDigits = place % 100;
+  const suffix = lastTwoDigits >= 11 && lastTwoDigits <= 13 ? "th"
+    : place % 10 === 1 ? "st" : place % 10 === 2 ? "nd" : place % 10 === 3 ? "rd" : "th";
+  return `${place}${suffix}`;
+}
+
+function completeCompetition(competition, declareWinner) {
+  const standings = getCompetitionStandings(competition);
+  const firstPlace = standings[0];
+  competition.status = "complete";
+  competition.currentWordId = null;
+  competition.winnerId = declareWinner ? firstPlace?.participantId || null : null;
+  competition.winnerName = declareWinner ? firstPlace?.participantName || null : null;
+  competition.placements = standings.map(({ participantId, participantName, mistakes, correct, place }) => ({
+    participantId, participantName, mistakes, correct, place
+  }));
+  competition.entries.forEach(entry => {
+    const standing = competition.placements.find(item => item.participantId === entry.participantId);
+    if (standing) entry.place = standing.place;
+    if (declareWinner && entry.participantId === competition.winnerId) entry.status = "winner";
+  });
+  competition.resolution = declareWinner
+    ? `${competition.winnerName} placed 1st with the fewest mistakes.`
+    : "Competition ended early; no winner was declared.";
 }
 
 async function nextWord() {
@@ -767,9 +827,8 @@ async function recordCompetitionResult(correct) {
   if (!correct) entry.status = "eliminated";
 
   const activeEntries = competition.entries.filter(item => item.status === "active");
-  if (activeEntries.length === 0) {
-    competition.status = "complete";
-    competition.resolution = "No champion: all spellers were eliminated. The organizer may create a new competition.";
+  if (activeEntries.length <= 1) {
+    completeCompetition(competition, activeEntries.length === 1);
   } else {
     const stillToPlay = activeBeforeTurn.slice(currentTurnIndex + 1);
     if (stillToPlay.length) {
@@ -809,46 +868,19 @@ async function reuseWordsForCompetition() {
   showToast("Word reuse override logged in competition history.");
 }
 
-async function completeChampionshipTurn(correct) {
-  if (!requireRole(["admin", "organizer", "judge"])) return;
-  const competition = state.competition;
-  const entry = currentEntry();
-  const participant = state.participants.find(person => person.id === entry?.participantId);
-  const word = state.words.find(item => item.id === competition?.currentWordId);
-  if (!competition || !entry || !word) return showToast("No championship word is ready.");
-  competition.attempts.push({
-    id: `A-${Date.now()}`, participantId: participant.id, participantName: participant.name,
-    wordId: word.id, word: word.spelling, round: competition.round, correct,
-    sequence: competition.attempts.length + 1, date: new Date().toISOString(), championship: true
-  });
-  entry.status = correct ? "winner" : "eliminated";
-  competition.winnerId = correct ? participant.id : null;
-  competition.winnerName = correct ? participant.name : null;
-  competition.status = "complete";
-  competition.resolution = correct
-    ? `${participant.name} won by spelling the championship word correctly.`
-    : "No champion: the last remaining speller missed the championship word.";
-  competition.currentWordId = null;
-  if (!await persist()) return;
-  renderCompetition();
-  renderParticipants();
-}
-
 function requestCompetitionEnd() {
   if (!requireRole(["admin", "organizer", "judge"])) return;
   const competition = state.competition;
   if (!competition || competition.status !== "live") return showToast("There is no live competition to end.");
   requestConfirmation(
     "End competition without a winner?",
-    "This will safely stop the competition and save its current results without declaring a champion.",
+    "This will safely stop the competition and save its current standings without declaring a winner.",
     "End competition",
     async () => {
       if (state.competition !== competition || competition.status !== "live") {
         return showToast("The competition is no longer live.");
       }
-      competition.status = "complete";
-      competition.resolution = "Ended before a champion was determined.";
-      competition.currentWordId = null;
+      completeCompetition(competition, false);
       if (!await persist()) return;
       renderCompetition();
     }
@@ -888,10 +920,8 @@ function renderCompetition() {
   }
   if (competition.status === "live") {
     root.innerHTML = renderLiveCompetition(competition);
-    const activeCount = competition.entries.filter(item => item.status === "active").length;
-    const isChampionship = activeCount === 1 && competition.round > 1;
-    $("#judge-correct")?.addEventListener("click", () => isChampionship ? completeChampionshipTurn(true) : recordCompetitionResult(true));
-    $("#judge-incorrect")?.addEventListener("click", () => isChampionship ? completeChampionshipTurn(false) : recordCompetitionResult(false));
+    $("#judge-correct")?.addEventListener("click", () => recordCompetitionResult(true));
+    $("#judge-incorrect")?.addEventListener("click", () => recordCompetitionResult(false));
     $("#hear-competition-word")?.addEventListener("click", () => {
       const word = state.words.find(item => item.id === competition.currentWordId);
       if (word) speakWord(word.spelling);
@@ -920,14 +950,14 @@ function renderCompetitionSetup() {
       </form>
     </section>
     <aside class="panel rules-card"><span class="rule-number">01</span><h2>Rules everyone can count on.</h2><p>These competition rules are set before play starts and remain visible to the judge.</p>
-      <ul><li>One incorrect answer eliminates a speller.</li><li>Every active speller gets one turn per round, in roster order.</li><li>Words never repeat unless the judge logs a deliberate override.</li><li>The final speller must correctly spell one extra championship word.</li><li>A missed championship word means no champion is declared.</li></ul>
+      <ul><li>One incorrect answer eliminates a speller.</li><li>Every active speller gets one turn per round, in roster order.</li><li>Words never repeat unless the judge logs a deliberate override.</li><li>The last remaining speller earns 1st place; there is no extra final word.</li><li>2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination.</li></ul>
     </aside>
   </div>`;
 }
 
 function renderReadyCompetition(competition) {
   return `<section class="panel setup-card"><div class="live-top"><div><span class="eyebrow">READY TO BEGIN</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p>${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · ${competition.entries.length} spellers</p></div><span class="round-chip">NOT STARTED</span></div>
-    <div class="rules-card" style="margin:15px 0;padding:16px"><strong style="font-size:10px">Documented rules</strong><ul><li>One miss eliminates. Spellers take one turn each round.</li><li>The sole remaining speller must answer one additional championship word correctly.</li><li>No repeated words; a deliberate reuse requires a logged judge override.</li></ul></div>
+    <div class="rules-card" style="margin:15px 0;padding:16px"><strong style="font-size:10px">Documented rules</strong><ul><li>One miss eliminates. Spellers take one turn each round.</li><li>The last remaining speller earns 1st place; no extra final word is asked.</li><li>2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination.</li><li>No repeated words; a deliberate reuse requires a logged judge override.</li></ul></div>
     <div class="roster-list">${competition.entries.map(entry => { const person = state.participants.find(item => item.id === entry.participantId); return person ? `<div class="roster-row">${avatar(person)}<strong>${escapeHtml(person.name)}</strong><span>Grade ${escapeHtml(person.grade)}</span></div>` : ""; }).join("")}</div>
     <div style="display:flex;gap:8px;margin-top:18px"><button class="primary-button" id="begin-competition">Start competition <span>→</span></button>${["admin", "organizer"].includes(currentUser?.role) ? `<button class="secondary-button" id="new-competition">Cancel</button>` : ""}</div></section>`;
 }
@@ -935,26 +965,23 @@ function renderReadyCompetition(competition) {
 function renderLiveCompetition(competition) {
   const entry = currentEntry();
   const person = entry && state.participants.find(item => item.id === entry.participantId);
-  const activeCount = competition.entries.filter(item => item.status === "active").length;
-  const isChampionship = activeCount === 1 && competition.round > 1;
   const word = state.words.find(item => item.id === competition.currentWordId);
   const attempt = competition.attempts.find(item => item.round === competition.round && item.participantId === entry?.participantId);
   const needsNextWord = !word && !attempt;
   const wordPanel = word
-    ? `<div class="judge-word"><div class="word-label">${isChampionship ? "CHAMPIONSHIP WORD · JUDGE ONLY" : "CURRENT WORD · JUDGE ONLY"}</div><div class="word-display">${escapeHtml(word.spelling)}</div><p>Pronounce the word for the speller. Record their official answer once. The spelling is shown here for the judge, not in the student practice view.</p><div class="judge-controls"><button id="hear-competition-word" class="secondary-button" type="button">🔊 Hear word aloud</button></div><div class="judge-controls"><button id="judge-correct" class="primary-button correct-button">✓ Correct</button><button id="judge-incorrect" class="primary-button incorrect-button">✕ Incorrect</button></div></div>`
-    : needsNextWord ? `<div class="exhausted-box"><strong>Word pool exhausted</strong>There are no unused ${escapeHtml(competition.difficulty)} words left. The judge may explicitly reuse a word (logged in history) or safely end without a champion.<div class="judge-controls"><button class="secondary-button" id="reuse-word">Log a word reuse</button><button class="secondary-button" id="end-without-winner">End without winner</button></div></div>` : "";
-  const standings = competition.entries.map(item => {
+    ? `<div class="judge-word"><div class="word-label">CURRENT WORD · JUDGE ONLY</div><div class="word-display">${escapeHtml(word.spelling)}</div><p>Pronounce the word for the speller. Record their official answer once. The spelling is shown here for the judge, not in the student practice view.</p><div class="judge-controls"><button id="hear-competition-word" class="secondary-button" type="button">🔊 Hear word aloud</button></div><div class="judge-controls"><button id="judge-correct" class="primary-button correct-button">✓ Correct</button><button id="judge-incorrect" class="primary-button incorrect-button">✕ Incorrect</button></div></div>`
+    : needsNextWord ? `<div class="exhausted-box"><strong>Word pool exhausted</strong>There are no unused ${escapeHtml(competition.difficulty)} words left. The judge may explicitly reuse a word (logged in history) or safely end without a winner.<div class="judge-controls"><button class="secondary-button" id="reuse-word">Log a word reuse</button><button class="secondary-button" id="end-without-winner">End without winner</button></div></div>` : "";
+  const standings = getCompetitionStandings(competition).map(item => {
     const participant = state.participants.find(candidate => candidate.id === item.participantId);
-    const correct = competition.attempts.filter(attemptItem => attemptItem.participantId === item.participantId && attemptItem.correct === true).length;
-    return participant ? `<div class="standing-row ${item.status !== "active" ? "eliminated" : ""}">${avatar(participant)}<strong>${escapeHtml(participant.name)}</strong><small>${item.status === "active" ? `${correct} correct` : "Eliminated"}</small></div>` : "";
+    return participant ? `<div class="standing-row ${competition.entries.find(entryItem => entryItem.participantId === item.participantId)?.status !== "active" ? "eliminated" : ""}">${avatar(participant)}<strong>${placeLabel(item.place)} · ${escapeHtml(item.participantName)}</strong><small>${item.mistakes} ${item.mistakes === 1 ? "mistake" : "mistakes"} · ${item.correct} correct</small></div>` : "";
   }).join("");
   const attempts = competition.attempts.slice().reverse().slice(0, 8).map(item =>
     item.type === "word-pool-override"
       ? `<div class="attempt-row"><span>Judge override</span><small>R${item.round} · Reused ${escapeHtml(item.word)}</small><span class="result-mark">↻</span></div>`
       : `<div class="attempt-row"><span>${escapeHtml(item.participantName)}</span><small>R${item.round} · ${escapeHtml(item.word)}</small><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "✓" : "✕"}</span></div>`
   ).join("") || `<div class="attempt-row">No answers recorded yet.</div>`;
-  return `<section class="panel competition-live"><div class="live-top"><div><span class="eyebrow">LIVE COMPETITION</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><div class="competition-meta">${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · One miss eliminates</div></div><span class="round-chip">ROUND ${competition.round}${isChampionship ? " · CHAMPIONSHIP" : ""}</span></div>
-    <div class="turn-banner">${person ? `<div><small>${isChampionship ? "CHAMPIONSHIP TURN" : "UP NOW · PRONOUNCE FOR THE SPELLER"}</small><strong>${escapeHtml(person.name)}</strong></div>${avatar(person)}` : `<div><small>NO ACTIVE SPELLERS</small><strong>Competition complete</strong></div>`}</div>
+  return `<section class="panel competition-live"><div class="live-top"><div><span class="eyebrow">LIVE COMPETITION</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><div class="competition-meta">${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · One miss eliminates</div></div><span class="round-chip">ROUND ${competition.round}</span></div>
+    <div class="turn-banner">${person ? `<div><small>UP NOW · PRONOUNCE FOR THE SPELLER</small><strong>${escapeHtml(person.name)}</strong></div>${avatar(person)}` : `<div><small>NO ACTIVE SPELLERS</small><strong>Competition complete</strong></div>`}</div>
     ${wordPanel}
     <div class="round-status">${competition.entries.filter(item => item.status === "active").length} active speller${competition.entries.filter(item => item.status === "active").length === 1 ? "" : "s"} · ${competition.usedWordIds.length} unique words used. Turns advance in roster order.</div>
     <div class="competition-columns"><div class="panel" style="padding:14px"><div class="panel-heading"><div><h2>Standings</h2><p>Current participant status</p></div></div>${standings}</div><div class="panel" style="padding:14px"><div class="panel-heading"><div><h2>Answer history</h2><p>Judge record · newest first</p></div></div>${attempts}</div></div>
@@ -962,16 +989,21 @@ function renderLiveCompetition(competition) {
 }
 
 function renderCompletedCompetition(competition) {
-  const winner = state.participants.find(person => person.id === competition.winnerId);
-  const winnerName = winner?.name || competition.winnerName
-    || competition.attempts.find(item => item.championship && item.correct && item.participantId === competition.winnerId)?.participantName;
+  const placements = Array.isArray(competition.placements) && competition.placements.length
+    ? competition.placements
+    : getCompetitionStandings(competition);
+  const placementRows = placements.slice(0, 3).map(item =>
+    `<tr><td>${placeLabel(item.place)} place</td><td>${escapeHtml(item.participantName)}</td><td>${item.mistakes}</td><td>${item.correct}</td></tr>`
+  ).join("");
   const rows = competition.attempts.map(item =>
     item.type === "word-pool-override"
       ? `<tr><td>Judge override</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td>Word reuse logged</td></tr>`
-      : `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}${item.championship ? " · Championship" : ""}</td><td>${escapeHtml(item.word)}</td><td><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "Correct" : "Incorrect"}</span></td></tr>`
+      : `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "Correct" : "Incorrect"}</span></td></tr>`
   ).join("");
   return `<section class="panel results-card"><div class="live-top"><div><span class="eyebrow">COMPETITION RESULTS</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p class="competition-meta">${escapeHtml(competition.grade)} · ${new Date(competition.createdAt).toLocaleDateString()}</p></div><span class="round-chip">COMPLETE</span></div>
-    ${winnerName ? `<div class="winner-banner"><div class="trophy">🏆</div><small>CHAMPION</small><strong>${escapeHtml(winnerName)}</strong><p>Won by spelling the championship word correctly.</p></div>` : `<div class="exhausted-box"><strong>No champion declared</strong>${escapeHtml(competition.resolution || "Competition ended without a winner.")}</div>`}
+    ${competition.winnerId ? `<p class="competition-resolution">${escapeHtml(competition.resolution)}</p>` : `<div class="exhausted-box"><strong>No winner declared</strong>${escapeHtml(competition.resolution || "Competition ended early.")}</div>`}
+    <div class="panel-heading" style="margin:18px 0 10px"><div><h2>Final placements</h2><p>Fewest mistakes first; ties are broken by correct answers and then later elimination.</p></div></div>
+    <div class="table-wrap"><table><thead><tr><th>PLACE</th><th>SPELLER</th><th>MISTAKES</th><th>CORRECT</th></tr></thead><tbody>${placementRows || `<tr><td colspan="4">No placements available.</td></tr>`}</tbody></table></div>
     <div class="panel-heading" style="margin:18px 0 10px"><div><h2>Saved answer history</h2><p>${competition.attempts.filter(item => item.correct !== null).length} official answers · saved to Supabase</p></div></div>
     <div class="table-wrap"><table><thead><tr><th>SPELLER</th><th>ROUND</th><th>WORD</th><th>RESULT</th></tr></thead><tbody>${rows || `<tr><td colspan="4">No official answers were recorded.</td></tr>`}</tbody></table></div>
     ${["admin", "organizer"].includes(currentUser?.role) ? `<div style="margin-top:18px"><button class="primary-button" id="new-competition">Create another competition <span>→</span></button></div>` : ""}</section>`;
