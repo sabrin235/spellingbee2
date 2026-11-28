@@ -56,6 +56,19 @@ let pendingVoiceListener = null;
 let pendingVoiceTimeout = null;
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const resendConfirmationButton = (() => {
+  let button = $("#resend-confirmation");
+  if (button) return button;
+  button = document.createElement("button");
+  button.type = "button";
+  button.id = "resend-confirmation";
+  button.className = "text-button hidden";
+  button.textContent = "Resend confirmation email";
+  const loginError = $("#login-error");
+  if (!loginError) throw new Error("The login form is missing its error message element.");
+  loginError.insertAdjacentElement("afterend", button);
+  return button;
+})();
 
 function setDatabaseStatus(message, failed = false) {
   const indicator = $(".saved-indicator");
@@ -223,7 +236,7 @@ async function signIn(email, password) {
     console.error("Could not sign in to Wordwell.", error);
     $("#login-error").textContent = error.message || "Sign-in failed. Check your email and password.";
     if (error.code === "email_not_confirmed" || /email not confirmed/i.test(error.message || "")) {
-      $("#resend-confirmation").classList.remove("hidden");
+      resendConfirmationButton.classList.remove("hidden");
     }
     currentUser = null;
     databaseReady = false;
@@ -243,10 +256,10 @@ async function signUp(email, password, displayName) {
     if (error) throw error;
     if (!data.session) {
       $("#login-error").textContent = "Check your email to confirm the new student account, then sign in.";
-      $("#resend-confirmation").classList.remove("hidden");
+      resendConfirmationButton.classList.remove("hidden");
       return;
     }
-    $("#resend-confirmation").classList.add("hidden");
+    resendConfirmationButton.classList.add("hidden");
     await loadAuthenticatedUser(data.user);
     showToast("Student account created. An administrator can assign its role and participant profile.");
   } catch (error) {
@@ -1044,7 +1057,7 @@ $("#toggle-signup").addEventListener("click", () => {
   $("#login-error").textContent = "";
   (signUpMode ? $("#signup-name") : $("#login-email")).focus();
 });
-$("#resend-confirmation").addEventListener("click", resendConfirmation);
+resendConfirmationButton.addEventListener("click", resendConfirmation);
 $("#sidebar-logout").addEventListener("click", signOut);
 $("#top-logout").addEventListener("click", signOut);
 
