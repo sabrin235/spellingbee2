@@ -55,7 +55,40 @@ const gradeCoverageWords = [
   ["AR-G12-easy", "مُجْتَمَع", 12, "easy", "ar"], ["AR-G12-medium", "اِسْتِثْنَائِيّ", 12, "medium", "ar"], ["AR-G12-hard", "حَضَارَة", 12, "hard", "ar"]
 ].map(([id, spelling, grade, difficulty, language]) => ({ id, spelling, grade, difficulty, language }));
 
-const wordBank = [...englishWords, ...gradeCoverageWords];
+const practiceCoverageWords = [
+  [1, "en", ["ant", "cap", "dog", "fish", "red"]],
+  [2, "en", ["apple", "bed", "flag", "milk", "rabbit"]],
+  [3, "en", ["animal", "green", "house", "music", "school"]],
+  [4, "en", ["basket", "puzzle", "answer", "silver", "weekday"]],
+  [5, "en", ["engine", "forest", "minute", "sudden", "freedom"]],
+  [6, "en", ["patient", "honest", "message", "feature", "imagine"]],
+  [7, "en", ["ancient", "comfort", "explain", "mystery", "pattern"]],
+  [8, "en", ["decision", "festival", "question", "language", "strength"]],
+  [9, "en", ["frequent", "orchestra", "research", "calculate", "evidence"]],
+  [10, "en", ["innovation", "essential", "influence", "foundation", "civilization"]],
+  [11, "en", ["convenient", "particular", "strategy", "reluctant", "sufficient"]],
+  [12, "en", ["abundance", "fascinating", "indigenous", "meaningful", "translation"]],
+  [1, "ar", ["وَلَدٌ", "بِنْتٌ", "قَلَمٌ", "يَدٌ", "مَاءٌ"]],
+  [2, "ar", ["وَرْدَةٌ", "لَبَنٌ", "جَبَلٌ", "نَجْمَةٌ", "ثَوْبٌ"]],
+  [3, "ar", ["مَدِينَةٌ", "مَلْعَبٌ", "شَجَرَةٌ", "صَدِيقٌ", "طَعَامٌ"]],
+  [4, "ar", ["مِفْتَاحٌ", "رِسَالَةٌ", "غُرْفَةٌ", "طَرِيقٌ", "مِظَلَّةٌ"]],
+  [5, "ar", ["مُسَاعَدَةٌ", "مُشَارَكَةٌ", "اِحْتِفَالٌ", "مُهِمَّةٌ", "تَارِيخٌ"]],
+  [6, "ar", ["مُخْتَرَعٌ", "مُفَاجَأَةٌ", "اِنْتِظَارٌ", "مَسَافَةٌ", "مُفِيدٌ"]],
+  [7, "ar", ["تَأْثِيرٌ", "تَفْكِيرٌ", "مُبَادَرَةٌ", "مَوْهِبَةٌ", "تَطَوُّرٌ"]],
+  [8, "ar", ["اِتِّصَالٌ", "مُقَارَنَةٌ", "مَعْرِفَةٌ", "اِحْتِرَامٌ", "تَفَاؤُلٌ"]],
+  [9, "ar", ["اِسْتِكْشَافٌ", "مُسَاهَمَةٌ", "اِسْتِعْدَادٌ", "اِتِّجَاهٌ", "مُتَسَاوٍ"]],
+  [10, "ar", ["تَحْلِيلٌ", "اِسْتِمْرَارٌ", "مُعَاصِرٌ", "اِحْتِيَاجٌ", "اِسْتِقْرَارٌ"]],
+  [11, "ar", ["اِسْتِقْبَالٌ", "مُتَخَيَّلٌ", "اِعْتِمَادٌ", "اِقْتِصَادٌ", "مُحْتَمَلٌ"]],
+  [12, "ar", ["اِسْتِقْرَائِيٌّ", "مُسْتَدَامٌ", "اِسْتِرْشَادٌ", "تِكْنُولُوجِيَا", "مُتَجَدِّدٌ"]]
+].flatMap(([grade, language, spellings]) => spellings.map((spelling, index) => ({
+  id: `XP-${language.toUpperCase()}-G${grade}-${String(index + 1).padStart(2, "0")}`,
+  spelling,
+  grade,
+  difficulty: ["easy", "easy", "medium", "medium", "hard"][index],
+  language
+})));
+
+const wordBank = [...englishWords, ...gradeCoverageWords, ...practiceCoverageWords];
 
 const palettes = {
   coral: ["#f8e6e1", "#a76d5d"], blue: ["#e3edf3", "#5a7d91"],
@@ -800,6 +833,14 @@ async function addWord(event) {
       !["easy", "medium", "hard"].includes(difficulty) || !["en", "ar"].includes(language)) {
     return showToast("Choose a language, a grade from 1 to 12, and a valid difficulty.");
   }
+  const containsArabicLetters = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF]/u.test(spelling);
+  const containsLatinLetters = /[a-z]/i.test(spelling);
+  if (language === "ar" && (!containsArabicLetters || containsLatinLetters)) {
+    return showToast("You selected Arabic. Type the word using Arabic letters.");
+  }
+  if (language === "en" && containsArabicLetters) {
+    return showToast("You selected English. Type the word using English letters.");
+  }
   if (state.words.some(word =>
     getWordLanguage(word) === language && normalizeSpelling(word.spelling, language) === normalizeSpelling(spelling, language)
   )) {
@@ -958,7 +999,7 @@ function pickWords({ difficulty, count, excludeIds = [], language = "en", grade 
 }
 
 function startPractice() {
-  if (!requireRole(["admin", "student"])) return;
+  if (!requireRole(["admin", "organizer", "judge", "student"])) return;
   const participant = state.participants.find(person => person.id === $("#practice-participant").value);
   if (!participant) return showToast("Add a speller before starting practice.");
   if (currentUser.role === "student" && participant.id !== currentUser.participantId) {
@@ -968,14 +1009,20 @@ function startPractice() {
   const language = $("#practice-language").value;
   const grade = $("#practice-grade").value;
   const requested = Number($("#practice-length").value);
-  const words = pickWords({ difficulty, count: requested, language, grade });
-  if (!words.length) return showToast(`There are no ${wordLanguageLabel(language)} words for that grade and difficulty yet.`);
+  const words = selectPracticeWords(state.words, { difficulty, count: requested, language, grade });
+  if (words.length < requested) {
+    return showToast(`Only ${words.length} unique ${wordLanguageLabel(language)} words are available for this grade. Add words or choose a shorter session.`);
+  }
+  const usedOtherDifficulties = difficulty !== "any" && words.some(word => word.difficulty !== difficulty);
   practiceRun = { participantId: participant.id, words, index: 0, score: 0, answers: [], difficulty, language, grade };
   $("#practice-setup").classList.add("hidden");
   $("#practice-play").classList.remove("hidden");
   $("#practice-result").classList.add("hidden");
   renderPracticeQuestion();
   speakWord(words[0]);
+  if (usedOtherDifficulties) {
+    showToast(`Not enough ${difficulty} words for this session; other difficulty levels were included.`);
+  }
 }
 
 function renderPracticeQuestion(feedback = "") {

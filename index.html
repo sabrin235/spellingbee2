@@ -55,7 +55,7 @@
         <div class="nav-label">WORKSPACE</div>
         <nav class="main-nav">
           <button class="nav-item active" data-view="overview" data-roles="admin,organizer,judge,student"><span class="nav-icon">⌂</span> Overview</button>
-          <button class="nav-item" data-view="practice" data-roles="admin,student"><span class="nav-icon">✳</span> Practice <span class="nav-badge">01</span></button>
+          <button class="nav-item" data-view="practice" data-roles="admin,organizer,judge,student"><span class="nav-icon">✳</span> Practice <span class="nav-badge">01</span></button>
           <button class="nav-item" data-view="competition" data-roles="admin,organizer,judge"><span class="nav-icon">♧</span> Competition</button>
           <button class="nav-item" data-view="participants" data-roles="admin,organizer,judge"><span class="nav-icon">♙</span> Participants</button>
           <button class="nav-item" data-view="words" data-roles="admin,organizer"><span class="nav-icon">▤</span> Words</button>
@@ -123,7 +123,7 @@
             <span class="today-chip"><span>✦</span> TODAY'S PLAN</span>
           </div>
           <div class="action-grid">
-            <button class="action-card practice-action" data-go="practice" data-roles="admin,student">
+            <button class="action-card practice-action" data-go="practice" data-roles="admin,organizer,judge,student">
               <span class="action-icon">✳</span><span class="action-arrow">↗</span>
               <span class="action-tag">BUILD YOUR SKILLS</span><strong>Practice spelling</strong>
               <span class="action-description">Warm up with words picked just for you.</span>
@@ -141,7 +141,7 @@
 
           <div class="bottom-grid">
             <section class="panel recent-panel">
-              <div class="panel-heading"><div><h2>Recent practice</h2><p>Your latest learning moments.</p></div><button class="text-button" data-go="practice" data-roles="admin,student">View practice <span>→</span></button></div>
+              <div class="panel-heading"><div><h2>Recent practice</h2><p>Your latest learning moments.</p></div><button class="text-button" data-go="practice" data-roles="admin,organizer,judge,student">View practice <span>→</span></button></div>
               <div id="recent-practice" class="recent-empty"><span class="empty-icon">✳</span><div><strong>Your story starts here</strong><span>Finish a practice session and it will show up here.</span></div></div>
             </section>
             <section class="panel roster-panel" data-roles="admin,organizer,judge">
@@ -293,6 +293,7 @@
     </dialog>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="app.js?v=bilingual-mix-1"></script>
+    <script src="practice-selection.js?v=practice-balanced-1"></script>
+    <script src="app.js?v=practice-balanced-1"></script>
   </body>
 </html>
