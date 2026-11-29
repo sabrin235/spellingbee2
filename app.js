@@ -14,7 +14,7 @@ const demoParticipants = [
   { id: "WW-1212", name: "Owen Ali", grade: "12", color: "purple" }
 ];
 
-const wordBank = [
+const englishWords = [
   ["calendar", 4, "easy"], ["journey", 4, "easy"], ["whisper", 4, "easy"], ["favorite", 4, "easy"],
   ["mountain", 5, "easy"], ["library", 5, "easy"], ["picnic", 5, "easy"], ["blanket", 5, "easy"],
   ["sunshine", 5, "easy"], ["discover", 5, "easy"], ["adventure", 6, "easy"], ["remember", 6, "easy"],
@@ -24,7 +24,38 @@ const wordBank = [
   ["accommodate", 8, "hard"], ["conscience", 8, "hard"], ["privilege", 8, "hard"], ["perseverance", 9, "hard"],
   ["entrepreneur", 9, "hard"], ["conscientious", 9, "hard"], ["architecture", 9, "hard"], ["onomatopoeia", 9, "hard"],
   ["miscellaneous", 10, "hard"], ["pharaoh", 10, "hard"], ["idiosyncrasy", 11, "hard"], ["silhouette", 11, "hard"]
-].map(([spelling, grade, difficulty], index) => ({ id: `W-${index + 1}`, spelling, grade, difficulty }));
+].map(([spelling, grade, difficulty], index) => ({
+  id: `W-${index + 1}`, spelling, grade, difficulty, language: "en"
+}));
+
+const gradeCoverageWords = [
+  ["EN-G1-easy", "sun", 1, "easy", "en"], ["EN-G1-medium", "kitten", 1, "medium", "en"], ["EN-G1-hard", "because", 1, "hard", "en"],
+  ["EN-G2-easy", "jump", 2, "easy", "en"], ["EN-G2-medium", "pocket", 2, "medium", "en"], ["EN-G2-hard", "careful", 2, "hard", "en"],
+  ["EN-G3-easy", "cloud", 3, "easy", "en"], ["EN-G3-medium", "story", 3, "medium", "en"], ["EN-G3-hard", "surprise", 3, "hard", "en"],
+  ["EN-G4-easy", "pencil", 4, "easy", "en"], ["EN-G4-medium", "garden", 4, "medium", "en"], ["EN-G4-hard", "knowledge", 4, "hard", "en"],
+  ["EN-G5-easy", "family", 5, "easy", "en"], ["EN-G5-medium", "thoughtful", 5, "medium", "en"], ["EN-G5-hard", "excellent", 5, "hard", "en"],
+  ["EN-G6-easy", "welcome", 6, "easy", "en"], ["EN-G6-medium", "peaceful", 6, "medium", "en"], ["EN-G6-hard", "government", 6, "hard", "en"],
+  ["EN-G7-easy", "discuss", 7, "easy", "en"], ["EN-G7-medium", "solution", 7, "medium", "en"], ["EN-G7-hard", "noticeable", 7, "hard", "en"],
+  ["EN-G8-easy", "tomorrow", 8, "easy", "en"], ["EN-G8-medium", "guarantee", 8, "medium", "en"], ["EN-G8-hard", "occasion", 8, "hard", "en"],
+  ["EN-G9-easy", "celebrate", 9, "easy", "en"], ["EN-G9-medium", "dramatic", 9, "medium", "en"], ["EN-G9-hard", "acquaintance", 9, "hard", "en"],
+  ["EN-G10-easy", "responsible", 10, "easy", "en"], ["EN-G10-medium", "confident", 10, "medium", "en"], ["EN-G10-hard", "questionnaire", 10, "hard", "en"],
+  ["EN-G11-easy", "ordinary", 11, "easy", "en"], ["EN-G11-medium", "correspond", 11, "medium", "en"], ["EN-G11-hard", "sophisticated", 11, "hard", "en"],
+  ["EN-G12-easy", "accomplish", 12, "easy", "en"], ["EN-G12-medium", "exaggerate", 12, "medium", "en"], ["EN-G12-hard", "chrysanthemum", 12, "hard", "en"],
+  ["AR-G1-easy", "بَاب", 1, "easy", "ar"], ["AR-G1-medium", "كِتَاب", 1, "medium", "ar"], ["AR-G1-hard", "مَدْرَسَة", 1, "hard", "ar"],
+  ["AR-G2-easy", "قَمَر", 2, "easy", "ar"], ["AR-G2-medium", "حَدِيقَة", 2, "medium", "ar"], ["AR-G2-hard", "سَيَّارَة", 2, "hard", "ar"],
+  ["AR-G3-easy", "شَمْس", 3, "easy", "ar"], ["AR-G3-medium", "مُعَلِّم", 3, "medium", "ar"], ["AR-G3-hard", "مَكْتَبَة", 3, "hard", "ar"],
+  ["AR-G4-easy", "عُصْفُور", 4, "easy", "ar"], ["AR-G4-medium", "سُؤَال", 4, "medium", "ar"], ["AR-G4-hard", "مُسْتَشْفَى", 4, "hard", "ar"],
+  ["AR-G5-easy", "بَحْر", 5, "easy", "ar"], ["AR-G5-medium", "رِحْلَة", 5, "medium", "ar"], ["AR-G5-hard", "مَسْؤُولِيَّة", 5, "hard", "ar"],
+  ["AR-G6-easy", "أُسْرَة", 6, "easy", "ar"], ["AR-G6-medium", "مُسَابَقَة", 6, "medium", "ar"], ["AR-G6-hard", "اِكْتِشَاف", 6, "hard", "ar"],
+  ["AR-G7-easy", "طَبِيعَة", 7, "easy", "ar"], ["AR-G7-medium", "تَجْرِبَة", 7, "medium", "ar"], ["AR-G7-hard", "مُتَطَوِّر", 7, "hard", "ar"],
+  ["AR-G8-easy", "مُسْتَقْبَل", 8, "easy", "ar"], ["AR-G8-medium", "تَفَاصِيل", 8, "medium", "ar"], ["AR-G8-hard", "مَعْلُومَات", 8, "hard", "ar"],
+  ["AR-G9-easy", "اِخْتِرَاع", 9, "easy", "ar"], ["AR-G9-medium", "مُتَوَازِن", 9, "medium", "ar"], ["AR-G9-hard", "اِسْتِقْلَال", 9, "hard", "ar"],
+  ["AR-G10-easy", "مَصْدَر", 10, "easy", "ar"], ["AR-G10-medium", "اِحْتِمَال", 10, "medium", "ar"], ["AR-G10-hard", "تَحَدِّيَات", 10, "hard", "ar"],
+  ["AR-G11-easy", "اِسْتِثْمَار", 11, "easy", "ar"], ["AR-G11-medium", "مُتَخَصِّص", 11, "medium", "ar"], ["AR-G11-hard", "اِسْتِرَاتِيجِيَّة", 11, "hard", "ar"],
+  ["AR-G12-easy", "مُجْتَمَع", 12, "easy", "ar"], ["AR-G12-medium", "اِسْتِثْنَائِيّ", 12, "medium", "ar"], ["AR-G12-hard", "حَضَارَة", 12, "hard", "ar"]
+].map(([id, spelling, grade, difficulty, language]) => ({ id, spelling, grade, difficulty, language }));
+
+const wordBank = [...englishWords, ...gradeCoverageWords];
 
 const palettes = {
   coral: ["#f8e6e1", "#a76d5d"], blue: ["#e3edf3", "#5a7d91"],
@@ -370,36 +401,64 @@ function showToast(message) {
   toastTimer = setTimeout(() => toast.classList.remove("visible"), 2800);
 }
 
+function getWordLanguage(word) {
+  return word?.language === "ar" ? "ar" : "en";
+}
+
+function wordLanguageLabel(language) {
+  return language === "ar" ? "Arabic" : "English";
+}
+
+function normalizeSpelling(value, language) {
+  const normalized = value.normalize("NFC").trim();
+  return language === "ar"
+    ? normalized.replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/\s+/g, " ")
+    : normalized.toLocaleLowerCase("en-US");
+}
+
 function speakWord(word) {
   if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance !== "function") {
     showToast("Spoken audio is not supported in this browser.");
     return;
   }
+  const language = getWordLanguage(word);
+  const spelling = word.spelling;
   const synthesis = window.speechSynthesis;
   if (pendingVoiceTimeout !== null) clearTimeout(pendingVoiceTimeout);
   if (pendingVoiceListener) synthesis.removeEventListener("voiceschanged", pendingVoiceListener);
   pendingVoiceTimeout = null;
   pendingVoiceListener = null;
   synthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(word);
-  utterance.lang = "en-US";
+  const utterance = new SpeechSynthesisUtterance(spelling);
+  utterance.lang = language === "ar" ? "ar-SA" : "en-US";
   utterance.rate = 0.85;
   utterance.volume = 1;
   utterance.onerror = () => showToast("Audio playback failed. Check your browser's sound settings.");
+  const hasLanguageVoice = voices => voices.some(item =>
+    language === "ar"
+      ? item.lang.toLowerCase().startsWith("ar")
+      : item.lang.toLowerCase().startsWith("en-")
+  );
   const play = voices => {
-    utterance.voice = voices.find(voice => voice.lang.toLowerCase().startsWith("en-us"))
-      || voices.find(voice => voice.lang.toLowerCase().startsWith("en-"))
+    const voice = voices.find(item => language === "ar"
+      ? item.lang.toLowerCase().startsWith("ar")
+      : item.lang.toLowerCase().startsWith("en-us"))
+      || (language === "en" ? voices.find(item => item.lang.toLowerCase().startsWith("en-")) : null)
       || null;
+    utterance.voice = voice;
+    if (language === "ar" && !voice) {
+      showToast("No Arabic speech voice was found. Install an Arabic voice in your device's speech settings.");
+    }
     synthesis.speak(utterance);
   };
   const voices = synthesis.getVoices();
-  if (voices.length) {
+  if (voices.length && (language !== "ar" || hasLanguageVoice(voices))) {
     play(voices);
     return;
   }
   const playWhenReady = () => {
     const availableVoices = synthesis.getVoices();
-    if (!availableVoices.length) return;
+    if (!availableVoices.length || (language === "ar" && !hasLanguageVoice(availableVoices))) return;
     if (pendingVoiceTimeout !== null) clearTimeout(pendingVoiceTimeout);
     synthesis.removeEventListener("voiceschanged", playWhenReady);
     pendingVoiceTimeout = null;
@@ -619,12 +678,13 @@ function renderWords() {
   const sortedWords = [...state.words].sort((a, b) => a.spelling.localeCompare(b.spelling));
   $("#word-table").innerHTML = sortedWords.map(word => `
     <tr>
-      <td>${escapeHtml(word.spelling)}</td>
+      <td dir="auto">${escapeHtml(word.spelling)}</td>
+      <td>${wordLanguageLabel(getWordLanguage(word))}</td>
       <td>Grade ${escapeHtml(word.grade)}</td>
       <td>${escapeHtml(word.difficulty.charAt(0).toUpperCase() + word.difficulty.slice(1))}</td>
       <td><button class="remove-button" type="button" data-remove-word="${escapeHtml(word.id)}"${competitionLive ? " disabled" : ""}>Remove</button></td>
     </tr>
-  `).join("") || `<tr><td colspan="4" class="word-empty">No words yet. Add a word to enable practice and competitions.</td></tr>`;
+  `).join("") || `<tr><td colspan="5" class="word-empty">No words yet. Add a word to enable practice and competitions.</td></tr>`;
 }
 
 async function loadAdminAccounts() {
@@ -733,19 +793,22 @@ async function addWord(event) {
   const spelling = $("#new-word-spelling").value.trim();
   const grade = Number($("#new-word-grade").value);
   const difficulty = $("#new-word-difficulty").value;
+  const language = $("#new-word-language").value;
   if (!spelling) return showToast("Enter a word spelling.");
   if (!Number.isInteger(grade) || grade < 1 || grade > 12 ||
-      !["easy", "medium", "hard"].includes(difficulty)) {
-    return showToast("Choose a grade from 1 to 12 and a valid difficulty.");
+      !["easy", "medium", "hard"].includes(difficulty) || !["en", "ar"].includes(language)) {
+    return showToast("Choose a language, a grade from 1 to 12, and a valid difficulty.");
   }
-  if (state.words.some(word => word.spelling.toLowerCase() === spelling.toLowerCase())) {
+  if (state.words.some(word =>
+    getWordLanguage(word) === language && normalizeSpelling(word.spelling, language) === normalizeSpelling(spelling, language)
+  )) {
     return showToast("That word is already in the word bank.");
   }
   let id;
   do {
     id = `W-C-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   } while (state.words.some(word => word.id === id));
-  state.words.push({ id, spelling, grade, difficulty });
+  state.words.push({ id, spelling, grade, difficulty, language });
   if (!await persist()) {
     state.words = state.words.filter(word => word.id !== id);
     renderWords();
@@ -753,6 +816,7 @@ async function addWord(event) {
   }
   $("#word-form").reset();
   $("#new-word-grade").value = "4";
+  $("#new-word-language").value = "en";
   $("#new-word-difficulty").value = "medium";
   renderWords();
   renderOverview();
@@ -816,6 +880,8 @@ function removeParticipant(participantId) {
 function renderPracticeView() {
   const select = $("#practice-participant");
   const previous = select.value;
+  const gradeSelect = $("#practice-grade");
+  const previousGrade = gradeSelect.value;
   const participants = currentUser?.role === "student"
     ? state.participants.filter(person => person.id === currentUser.participantId)
     : state.participants;
@@ -823,6 +889,16 @@ function renderPracticeView() {
     `<option value="${escapeHtml(person.id)}">${escapeHtml(person.name)} · Grade ${escapeHtml(person.grade)}</option>`
   ).join("");
   if (participants.some(person => person.id === previous)) select.value = previous;
+  const selectedParticipant = participants.find(person => person.id === select.value);
+  if (currentUser?.role === "student") {
+    gradeSelect.value = selectedParticipant?.grade || "any";
+    gradeSelect.disabled = true;
+  } else {
+    gradeSelect.disabled = false;
+    gradeSelect.value = Array.from(gradeSelect.options).some(option => option.value === previousGrade)
+      ? previousGrade
+      : selectedParticipant?.grade || "any";
+  }
   $("#practice-participant-field").classList.toggle("hidden", currentUser?.role === "student");
   $("#practice-setup").classList.toggle("hidden", Boolean(practiceRun));
   $("#practice-play").classList.toggle("hidden", !practiceRun);
@@ -843,9 +919,14 @@ function renderPracticeHistory() {
   ).join("") || `<div class="history-item">No sessions yet<span>Complete a session to see your progress.</span></div>`;
 }
 
-function pickWords(difficulty, count, excludeIds = []) {
+function pickWords({ difficulty, count, excludeIds = [], language = "en", grade = "any" }) {
   const excluded = new Set(excludeIds);
-  const eligible = state.words.filter(word => (difficulty === "any" || word.difficulty === difficulty) && !excluded.has(word.id));
+  const eligible = state.words.filter(word =>
+    (difficulty === "any" || word.difficulty === difficulty) &&
+    getWordLanguage(word) === language &&
+    (grade === "any" || String(word.grade) === String(grade)) &&
+    !excluded.has(word.id)
+  );
   for (let i = eligible.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [eligible[i], eligible[j]] = [eligible[j], eligible[i]];
@@ -861,15 +942,17 @@ function startPractice() {
     return showToast("Students can only practice with their own profile.");
   }
   const difficulty = $("#practice-difficulty").value;
+  const language = $("#practice-language").value;
+  const grade = $("#practice-grade").value;
   const requested = Number($("#practice-length").value);
-  const words = pickWords(difficulty, requested);
-  if (!words.length) return showToast("There are no words at that level yet.");
-  practiceRun = { participantId: participant.id, words, index: 0, score: 0, answers: [], difficulty };
+  const words = pickWords({ difficulty, count: requested, language, grade });
+  if (!words.length) return showToast(`There are no ${wordLanguageLabel(language)} words for that grade and difficulty yet.`);
+  practiceRun = { participantId: participant.id, words, index: 0, score: 0, answers: [], difficulty, language, grade };
   $("#practice-setup").classList.add("hidden");
   $("#practice-play").classList.remove("hidden");
   $("#practice-result").classList.add("hidden");
   renderPracticeQuestion();
-  speakWord(words[0].spelling);
+  speakWord(words[0]);
 }
 
 function renderPracticeQuestion(feedback = "") {
@@ -879,9 +962,9 @@ function renderPracticeQuestion(feedback = "") {
   play.innerHTML = `<div class="question-card">
     <div class="question-counter">WORD ${practiceRun.index + 1} OF ${practiceRun.words.length}</div>
     <h2>Listen, think, spell.</h2><p>Type your best spelling below.</p>
-    <button class="secondary-button hear-word-button" id="hear-practice-word" type="button">🔊 Hear word aloud</button>
-    <form id="answer-form"><input id="spelling-answer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Type the spelling" required>
-      ${feedback ? `<div class="feedback ${feedback.correct ? "correct" : "incorrect"}" role="status">${feedback.correct ? "Lovely work — that's correct!" : `Not quite. The correct spelling is <strong>${escapeHtml(word.spelling)}</strong>.`}</div>` : ""}
+    <button class="secondary-button hear-word-button" id="hear-practice-word" type="button">🔊 Hear ${wordLanguageLabel(getWordLanguage(word))} word aloud</button>
+    <form id="answer-form"><input id="spelling-answer" type="text" dir="auto" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Type the spelling" required>
+      ${feedback ? `<div class="feedback ${feedback.correct ? "correct" : "incorrect"}" role="status">${feedback.correct ? "Lovely work — that's correct!" : `Not quite. The correct spelling is <strong dir="auto">${escapeHtml(word.spelling)}</strong>.`}</div>` : ""}
       <div class="question-controls"><button class="primary-button" type="submit">${feedback ? (practiceRun.index + 1 === practiceRun.words.length ? "See my score" : "Next word") : "Check my spelling"} <span>→</span></button></div>
     </form></div>`;
   const input = $("#spelling-answer");
@@ -891,20 +974,21 @@ function renderPracticeQuestion(feedback = "") {
     input.disabled = true;
     $("#answer-form button").focus();
   }
-  $("#hear-practice-word").addEventListener("click", () => speakWord(word.spelling));
+  $("#hear-practice-word").addEventListener("click", () => speakWord(word));
   $("#answer-form").addEventListener("submit", event => {
     event.preventDefault();
     if (!feedback) {
       const typed = input.value.trim();
       if (!typed) return;
-      const correct = typed.localeCompare(word.spelling, undefined, { sensitivity: "accent" }) === 0;
+      const language = getWordLanguage(word);
+      const correct = normalizeSpelling(typed, language) === normalizeSpelling(word.spelling, language);
       practiceRun.answers.push({ wordId: word.id, typed, correct });
       if (correct) practiceRun.score++;
       renderPracticeQuestion({ correct });
     } else {
       practiceRun.index++;
       renderPracticeQuestion();
-      if (practiceRun.words[practiceRun.index]) speakWord(practiceRun.words[practiceRun.index].spelling);
+      if (practiceRun.words[practiceRun.index]) speakWord(practiceRun.words[practiceRun.index]);
     }
   });
 }
@@ -914,7 +998,8 @@ async function finishPractice() {
   const session = {
     id: `PS-${Date.now()}`, ownerId: currentUser.id, participantId: participant.id, name: participant.name,
     score: practiceRun.score, total: practiceRun.words.length,
-    difficulty: practiceRun.difficulty, date: new Date().toISOString()
+    difficulty: practiceRun.difficulty, language: practiceRun.language, grade: practiceRun.grade,
+    date: new Date().toISOString()
   };
   const previousSessions = state.practiceSessions;
   state.practiceSessions = [session, ...previousSessions];
@@ -939,7 +1024,7 @@ async function createCompetition(data) {
   const previousCompetition = state.competition;
   state.competition = {
     id: `C-${Date.now()}`, title: data.title, grade: data.grade,
-    difficulty: data.difficulty, status: "ready", round: 1, turnIndex: 0,
+    difficulty: data.difficulty, language: data.language, status: "ready", round: 1, turnIndex: 0,
     entries: data.participantIds.map(participantId => ({ participantId, status: "active" })),
     attempts: [], usedWordIds: [], currentWordId: null, winnerId: null, placements: [],
     resolution: null, createdAt: new Date().toISOString()
@@ -950,6 +1035,11 @@ async function createCompetition(data) {
   }
   renderCompetition();
   showToast("Competition created. Your rules are ready.");
+}
+
+function getCompetitionGradeFilter(gradeLabel) {
+  const match = /^Grade ([1-9]|1[0-2])$/.exec(gradeLabel || "");
+  return match ? match[1] : "any";
 }
 
 function currentEntry() {
@@ -1014,7 +1104,13 @@ function completeCompetition(competition, declareWinner) {
 
 async function nextWord() {
   const competition = state.competition;
-  const word = pickWords(competition.difficulty, 1, competition.usedWordIds)[0];
+  const word = pickWords({
+    difficulty: competition.difficulty,
+    count: 1,
+    excludeIds: competition.usedWordIds,
+    language: competition.language || "en",
+    grade: getCompetitionGradeFilter(competition.grade)
+  })[0];
   if (!word) {
     competition.currentWordId = null;
     if (!await persist()) return null;
@@ -1025,7 +1121,7 @@ async function nextWord() {
   competition.usedWordIds.push(word.id);
   if (!await persist()) return null;
   renderCompetition();
-  speakWord(word.spelling);
+  speakWord(word);
   return true;
 }
 
@@ -1036,8 +1132,13 @@ async function startCompetition() {
   if (competition.entries.length < MIN_COMPETITION_PARTICIPANTS) {
     return showToast(`Choose at least ${MIN_COMPETITION_PARTICIPANTS} spellers to start.`);
   }
-  if (!state.words.some(word => competition.difficulty === "any" || word.difficulty === competition.difficulty)) {
-    return showToast(`There are no ${competition.difficulty === "any" ? "" : `${competition.difficulty} `}words available. Ask an admin or organizer to add words before starting.`);
+  const grade = getCompetitionGradeFilter(competition.grade);
+  if (!state.words.some(word =>
+    (competition.difficulty === "any" || word.difficulty === competition.difficulty) &&
+    getWordLanguage(word) === (competition.language || "en") &&
+    (grade === "any" || String(word.grade) === grade)
+  )) {
+    return showToast(`There are no ${wordLanguageLabel(competition.language || "en")} words for this grade and difficulty. Ask an admin or organizer to add words before starting.`);
   }
   competition.status = "live";
   competition.round = 1;
@@ -1058,7 +1159,7 @@ async function recordCompetitionResult(correct) {
   }
   competition.attempts.push({
     id: `A-${Date.now()}`, participantId: participant.id, participantName: participant.name,
-    wordId: word.id, word: word.spelling, round: competition.round, correct,
+    wordId: word.id, word: word.spelling, language: getWordLanguage(word), round: competition.round, correct,
     sequence: competition.attempts.length + 1, date: new Date().toISOString()
   });
   if (!correct) entry.status = "eliminated";
@@ -1090,18 +1191,24 @@ async function reuseWordsForCompetition() {
   const competition = state.competition;
   if (!competition || competition.status !== "live") return;
   if (competition.currentWordId) return showToast("A word is already prepared for this turn.");
-  const word = pickWords(competition.difficulty, 1)[0];
+  const word = pickWords({
+    difficulty: competition.difficulty,
+    count: 1,
+    language: competition.language || "en",
+    grade: getCompetitionGradeFilter(competition.grade)
+  })[0];
   if (!word) return showToast("The word bank is empty. Add words or end this competition.");
   competition.currentWordId = word.id;
   competition.attempts.push({
     id: `AUD-${Date.now()}`, type: "word-pool-override", word: word.spelling,
+    language: getWordLanguage(word),
     round: competition.round, participantId: currentEntry()?.participantId,
     participantName: state.participants.find(person => person.id === currentEntry()?.participantId)?.name,
     correct: null, sequence: competition.attempts.length + 1, date: new Date().toISOString()
   });
   if (!await persist()) return;
   renderCompetition();
-  speakWord(word.spelling);
+  speakWord(word);
   showToast("Word reuse override logged in competition history.");
 }
 
@@ -1120,7 +1227,7 @@ async function skipCompetitionWord() {
     competition.attempts.push({
       id: `SKIP-${Date.now()}`, type: "word-skip", participantId: entry.participantId,
       participantName: state.participants.find(person => person.id === entry.participantId)?.name || entry.participantId,
-      wordId: word.id, word: word.spelling, round: competition.round, correct: null,
+      wordId: word.id, word: word.spelling, language: getWordLanguage(word), round: competition.round, correct: null,
       sequence: competition.attempts.length + 1, date: new Date().toISOString()
     });
     competition.currentWordId = null;
@@ -1174,6 +1281,7 @@ function renderCompetition() {
         title: $("#competition-title").value.trim(),
         grade: $("#competition-grade").value,
         difficulty: $("#competition-difficulty").value,
+        language: $("#competition-language").value,
         participantIds
       });
     });
@@ -1192,7 +1300,7 @@ function renderCompetition() {
     $("#skip-word")?.addEventListener("click", skipCompetitionWord);
     $("#hear-competition-word")?.addEventListener("click", () => {
       const word = state.words.find(item => item.id === competition.currentWordId);
-      if (word) speakWord(word.spelling);
+    if (word) speakWord(word);
     });
     $("#reuse-word")?.addEventListener("click", reuseWordsForCompetition);
     $("#end-without-winner")?.addEventListener("click", requestCompetitionEnd);
@@ -1212,6 +1320,7 @@ function renderCompetitionSetup() {
       <form id="competition-form">
         <label>Competition title<input id="competition-title" required maxlength="60" placeholder="e.g. Friday Spelling Bee"></label>
         <label>Grade level<select id="competition-grade"><option>Mixed grades</option>${Array.from({ length: 12 }, (_, index) => index + 1).map(grade => `<option>Grade ${grade}</option>`).join("")}</select></label>
+        <label>Word language<select id="competition-language"><option value="en">English</option><option value="ar">Arabic</option></select></label>
         <label>Word difficulty<select id="competition-difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option><option value="any">All levels</option></select></label>
         <label>Choose spellers (minimum 2)</label><div class="checkbox-list" id="competition-participants">${participants || `<span>No participants yet. Add spellers first.</span>`}</div>
         <button class="primary-button" type="submit">Create competition <span>→</span></button>
@@ -1224,7 +1333,8 @@ function renderCompetitionSetup() {
 }
 
 function renderReadyCompetition(competition) {
-  return `<section class="panel setup-card"><div class="live-top"><div><span class="eyebrow">READY TO BEGIN</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p>${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · ${competition.entries.length} spellers</p></div><span class="round-chip">NOT STARTED</span></div>
+  const language = competition.language || "en";
+  return `<section class="panel setup-card"><div class="live-top"><div><span class="eyebrow">READY TO BEGIN</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p>${escapeHtml(competition.grade)} · ${wordLanguageLabel(language)} · ${escapeHtml(competition.difficulty)} words · ${competition.entries.length} spellers</p></div><span class="round-chip">NOT STARTED</span></div>
     <div class="rules-card" style="margin:15px 0;padding:16px"><strong style="font-size:10px">Documented rules</strong><ul><li>One miss eliminates. Spellers take one turn each round.</li><li>A skipped word is logged and replaced for the same speller without penalty.</li><li>The last remaining speller earns 1st place; no extra final word is asked.</li><li>2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination.</li><li>No repeated words; a deliberate reuse requires a logged judge override.</li></ul></div>
     <div class="roster-list">${competition.entries.map(entry => { const person = state.participants.find(item => item.id === entry.participantId); return person ? `<div class="roster-row">${avatar(person)}<strong>${escapeHtml(person.name)}</strong><span>Grade ${escapeHtml(person.grade)}</span></div>` : ""; }).join("")}</div>
     <div style="display:flex;gap:8px;margin-top:18px"><button class="primary-button" id="begin-competition">Start competition <span>→</span></button>${["admin", "organizer"].includes(currentUser?.role) ? `<button class="secondary-button" id="new-competition">Cancel</button>` : ""}</div></section>`;
@@ -1240,22 +1350,22 @@ function renderLiveCompetition(competition) {
   );
   const needsNextWord = !word && !attempt;
   const wordPanel = word
-    ? `<div class="judge-word"><div class="word-label">CURRENT WORD · JUDGE ONLY</div><div class="word-display">${escapeHtml(word.spelling)}</div><p>Pronounce the word for the speller. If needed, skip it for a replacement without penalty. The spelling is shown here for the judge, not in the student practice view.</p><div class="judge-controls"><button id="hear-competition-word" class="secondary-button" type="button">🔊 Hear word aloud</button><button id="skip-word" class="secondary-button" type="button">Skip word (no penalty)</button></div><div class="judge-controls"><button id="judge-correct" class="primary-button correct-button">✓ Correct</button><button id="judge-incorrect" class="primary-button incorrect-button">✕ Incorrect</button></div></div>`
-    : needsNextWord ? `<div class="exhausted-box"><strong>Word pool exhausted</strong>There are no unused ${escapeHtml(competition.difficulty)} words left. The judge may explicitly reuse a word (logged in history) or safely end without a winner.<div class="judge-controls"><button class="secondary-button" id="reuse-word">Log a word reuse</button><button class="secondary-button" id="end-without-winner">End without winner</button></div></div>` : "";
+    ? `<div class="judge-word"><div class="word-label">CURRENT WORD · JUDGE ONLY</div><div class="word-display" dir="${getWordLanguage(word) === "ar" ? "rtl" : "ltr"}">${escapeHtml(word.spelling)}</div><p>Pronounce the word for the speller. If needed, skip it for a replacement without penalty. The spelling is shown here for the judge, not in the student practice view.</p><div class="judge-controls"><button id="hear-competition-word" class="secondary-button" type="button">🔊 Hear ${wordLanguageLabel(getWordLanguage(word))} word aloud</button><button id="skip-word" class="secondary-button" type="button">Skip word (no penalty)</button></div><div class="judge-controls"><button id="judge-correct" class="primary-button correct-button">✓ Correct</button><button id="judge-incorrect" class="primary-button incorrect-button">✕ Incorrect</button></div></div>`
+    : needsNextWord ? `<div class="exhausted-box"><strong>Word pool exhausted</strong>There are no unused ${wordLanguageLabel(competition.language || "en")} ${escapeHtml(competition.difficulty)} words left for ${escapeHtml(competition.grade)}. The judge may explicitly reuse a word (logged in history) or safely end without a winner.<div class="judge-controls"><button class="secondary-button" id="reuse-word">Log a word reuse</button><button class="secondary-button" id="end-without-winner">End without winner</button></div></div>` : "";
   const standings = getCompetitionStandings(competition).map(item => {
     const participant = state.participants.find(candidate => candidate.id === item.participantId);
     return participant ? `<div class="standing-row ${competition.entries.find(entryItem => entryItem.participantId === item.participantId)?.status !== "active" ? "eliminated" : ""}">${avatar(participant)}<strong>${placeLabel(item.place)} · ${escapeHtml(item.participantName)}</strong><small>${item.mistakes} ${item.mistakes === 1 ? "mistake" : "mistakes"} · ${item.correct} correct</small></div>` : "";
   }).join("");
   const attempts = competition.attempts.slice().reverse().slice(0, 8).map(item => {
     if (item.type === "word-pool-override") {
-      return `<div class="attempt-row"><span>Judge override</span><small>R${item.round} · Reused ${escapeHtml(item.word)}</small><span class="result-mark">↻</span></div>`;
+      return `<div class="attempt-row"><span>Judge override</span><small>R${item.round} · Reused ${wordLanguageLabel(item.language || "en")}: ${escapeHtml(item.word)}</small><span class="result-mark">↻</span></div>`;
     }
     if (item.type === "word-skip") {
-      return `<div class="attempt-row"><span>${escapeHtml(item.participantName)}</span><small>R${item.round} · Skipped ${escapeHtml(item.word)}</small><span class="result-mark">Skipped</span></div>`;
+      return `<div class="attempt-row"><span>${escapeHtml(item.participantName)}</span><small>R${item.round} · Skipped ${wordLanguageLabel(item.language || "en")}: ${escapeHtml(item.word)}</small><span class="result-mark">Skipped</span></div>`;
     }
     return `<div class="attempt-row"><span>${escapeHtml(item.participantName)}</span><small>R${item.round} · ${escapeHtml(item.word)}</small><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "✓" : "✕"}</span></div>`;
   }).join("") || `<div class="attempt-row">No answers recorded yet.</div>`;
-  return `<section class="panel competition-live"><div class="live-top"><div><span class="eyebrow">LIVE COMPETITION</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><div class="competition-meta">${escapeHtml(competition.grade)} · ${escapeHtml(competition.difficulty)} words · One miss eliminates</div></div><span class="round-chip">ROUND ${competition.round}</span></div>
+  return `<section class="panel competition-live"><div class="live-top"><div><span class="eyebrow">LIVE COMPETITION</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><div class="competition-meta">${escapeHtml(competition.grade)} · ${wordLanguageLabel(competition.language || "en")} · ${escapeHtml(competition.difficulty)} words · One miss eliminates</div></div><span class="round-chip">ROUND ${competition.round}</span></div>
     <div class="turn-banner">${person ? `<div><small>UP NOW · PRONOUNCE FOR THE SPELLER</small><strong>${escapeHtml(person.name)}</strong></div>${avatar(person)}` : `<div><small>NO ACTIVE SPELLERS</small><strong>Competition complete</strong></div>`}</div>
     ${wordPanel}
     <div class="round-status">${competition.entries.filter(item => item.status === "active").length} active speller${competition.entries.filter(item => item.status === "active").length === 1 ? "" : "s"} · ${competition.usedWordIds.length} unique words used. Turns advance in roster order.</div>
@@ -1272,14 +1382,14 @@ function renderCompletedCompetition(competition) {
   ).join("");
   const rows = competition.attempts.map(item => {
     if (item.type === "word-pool-override") {
-      return `<tr><td>Judge override</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td>Word reuse logged</td></tr>`;
+      return `<tr><td>Judge override</td><td>Round ${item.round}</td><td dir="auto">${wordLanguageLabel(item.language || "en")}: ${escapeHtml(item.word)}</td><td>Word reuse logged</td></tr>`;
     }
     if (item.type === "word-skip") {
-      return `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td>Skipped · no penalty</td></tr>`;
+      return `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}</td><td dir="auto">${wordLanguageLabel(item.language || "en")}: ${escapeHtml(item.word)}</td><td>Skipped · no penalty</td></tr>`;
     }
-    return `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}</td><td>${escapeHtml(item.word)}</td><td><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "Correct" : "Incorrect"}</span></td></tr>`;
+    return `<tr><td>${escapeHtml(item.participantName)}</td><td>Round ${item.round}</td><td dir="auto">${wordLanguageLabel(item.language || "en")}: ${escapeHtml(item.word)}</td><td><span class="result-mark ${item.correct ? "yes" : "no"}">${item.correct ? "Correct" : "Incorrect"}</span></td></tr>`;
   }).join("");
-  return `<section class="panel results-card"><div class="live-top"><div><span class="eyebrow">COMPETITION RESULTS</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p class="competition-meta">${escapeHtml(competition.grade)} · ${new Date(competition.createdAt).toLocaleDateString()}</p></div><span class="round-chip">COMPLETE</span></div>
+  return `<section class="panel results-card"><div class="live-top"><div><span class="eyebrow">COMPETITION RESULTS</span><h2 style="margin-top:8px">${escapeHtml(competition.title)}</h2><p class="competition-meta">${escapeHtml(competition.grade)} · ${wordLanguageLabel(competition.language || "en")} · ${new Date(competition.createdAt).toLocaleDateString()}</p></div><span class="round-chip">COMPLETE</span></div>
     ${competition.winnerId ? `<p class="competition-resolution">${escapeHtml(competition.resolution)}</p>` : `<div class="exhausted-box"><strong>No winner declared</strong>${escapeHtml(competition.resolution || "Competition ended early.")}</div>`}
     <div class="panel-heading" style="margin:18px 0 10px"><div><h2>Final placements</h2><p>Fewest mistakes first; ties are broken by correct answers and then later elimination.</p></div></div>
     <div class="table-wrap"><table><thead><tr><th>PLACE</th><th>SPELLER</th><th>MISTAKES</th><th>CORRECT</th></tr></thead><tbody>${placementRows || `<tr><td colspan="4">No placements available.</td></tr>`}</tbody></table></div>
@@ -1302,6 +1412,10 @@ async function resetCompetition() {
 $$(".nav-item").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view)));
 $$("[data-go]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.go)));
 $("#start-practice").addEventListener("click", startPractice);
+$("#practice-participant").addEventListener("change", () => {
+  const participant = state.participants.find(person => person.id === $("#practice-participant").value);
+  if (participant && currentUser?.role !== "student") $("#practice-grade").value = participant.grade;
+});
 $("#open-add-participant").addEventListener("click", () => {
   if (requireRole(["admin", "organizer"])) $("#participant-dialog").showModal();
 });

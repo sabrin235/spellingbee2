@@ -17,9 +17,9 @@ A no-install spelling practice and competition app for the Thanksgiving Weekend 
 4. Create accounts for organizers, judges, and students from the sign-in screen. New accounts are students by default. After promoting the first admin, use **User roles** in Wordwell to change account roles. Signed-in students appear in **Participants** for admins, organizers, and judges. Admins and organizers can choose **Add to roster** and select a grade; Wordwell creates a participant and links the student account for practice.
 
 5. Serve this folder with any static file server and open `index.html`.
-6. The migration seeds the database with twelve fictional roster participants, one per grade from 1 through 12, and a 36-word grade/difficulty bank. These sample spellers are not sign-in accounts.
-7. Use **Practice** to choose a difficulty and session length. Submit each spelling to see feedback and a score.
-8. Use **Competition** to create a bee, select participants, and set a word level. Start it, hear the judge-only word read aloud, then record each answer. Use **Hear word aloud** to replay it.
+6. The migrations seed the database with twelve fictional roster participants, one per grade from 1 through 12, and a bilingual word bank with English and Arabic words for every grade and difficulty. These sample spellers are not sign-in accounts.
+7. Use **Practice** to choose a speller, grade, language, difficulty, and session length. Students practice at their linked grade. Submit each spelling to see feedback and a score; Arabic answers are checked without requiring vowel marks.
+8. Use **Competition** to create a bee, select participants, grade, language, and word level. Start it, hear the judge-only word read aloud in the selected language, then record each answer. Use **Hear English word aloud** or **Hear Arabic word aloud** to replay it.
 9. Admins and organizers can use **Words** to add or remove words for both practice and future competitions. Word changes are paused during a live competition.
 10. Continue regular rounds until one speller remains. That speller earns 1st place; 2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination. There is no extra final word. Open the app in another browser to confirm it loads the same Supabase workspace.
 
@@ -34,17 +34,17 @@ The app is published from the `main` branch root at <https://sabrin235.github.io
 ## Implemented challenge requirements
 
 - **A01–A03:** Create participants with name, grade 1–12, and unique ID; register them; display ready, active, eliminated, and winner states. The demo roster includes one fictional participant per grade.
-- **B01–B03:** Includes 36 grade- and difficulty-tagged words, chooses from the configured difficulty, and avoids repeated words in a competition.
+- **B01–B03:** Includes an English and Arabic word pool for each grade 1–12 and difficulty, chooses from the configured grade/language/difficulty, and avoids repeated words in a competition.
 - **C01–C03:** Start a practice session, accept typed spellings, provide correct/incorrect feedback, and calculate the session score.
 - **D01–D03:** Create a titled competition for mixed grades or any grade from 1–12, register at least two participants, start the bee, and display its round.
 - **E01–E05:** Show the current participant and judge-only word, record one result per turn, advance in visible roster order, eliminate after one miss, and end when one speller remains. Final placements are 1st, 2nd, and 3rd by fewest mistakes, then most correct answers, then later elimination; no extra final word is asked.
 - **F01–F04:** Display and save results, persist state across reloads, keep the competition answer out of the student practice flow, and validate common inputs.
 - **F06:** Responsive layout, semantic controls, visible keyboard focus, and status announcements.
-- Words are read aloud in practice and during competitions using the browser's built-in speech synthesis. The **Hear word aloud** control replays the current word.
+- English and Arabic words are read aloud in practice and during competitions using the browser's built-in speech synthesis and a matching language voice when available. The **Hear word aloud** control replays the current word. Arabic samples use Modern Standard Arabic with vowel marks; practice accepts answers with or without those marks.
 - Administrators and organizers can remove roster participants. A participant in a ready/live competition cannot be removed until that competition is canceled or finished. A participant linked to a student account cannot be removed until an admin unassigns that account; completed competition history remains available after removing other participants.
 - Admins, organizers, and judges can view student accounts that have signed in from the **Participants** view. Only student display names and linked roster IDs are shown; email addresses are not exposed there.
 - Admins and organizers can add signed-in students directly from that view. Selecting a grade creates a roster participant and links the account in one database transaction; judges can view the list but cannot add students.
-- Administrators and organizers can add or remove words from one shared grade/difficulty word bank. The same words are used by practice and competitions; edits are blocked while a competition is live, and saved competition history remains intact after removal.
+- Administrators and organizers can add or remove words from one shared language/grade/difficulty word bank. The same words are used by practice and competitions; edits are blocked while a competition is live, and saved competition history remains intact after removal.
 
 ## Competition rules and word-pool safety
 
@@ -63,5 +63,5 @@ Plain HTML, CSS, and JavaScript with Supabase JS loaded from jsDelivr; no build 
 - The app stores shared participant, word, and competition data in one JSONB row. Simultaneous changes are not merged; a stale browser must refresh before saving again.
 - Practice sessions are stored in that row but returned only to the corresponding signed-in user through the role-filtered workspace RPC.
 - The judge view shows official competition spellings; it is intended for the organizer, not to be shared as the student-facing display.
-- Spoken audio depends on browser speech-synthesis support and the device's sound settings.
+- Spoken audio depends on browser speech-synthesis support, device sound settings, and an installed Arabic speech voice for Arabic playback.
 - P1/P2 extras such as CSV import/export, pause/resume, and certificates are not included.

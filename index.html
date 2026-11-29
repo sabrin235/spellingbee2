@@ -160,9 +160,11 @@
           <div class="practice-layout">
             <section class="panel practice-panel">
               <div id="practice-setup">
-                <div class="practice-intro"><span class="large-icon mint">✳</span><div><h2>Ready for a word?</h2><p>Choose a speller and a level to get started.</p></div></div>
+                <div class="practice-intro"><span class="large-icon mint">✳</span><div><h2>Ready for a word?</h2><p>Choose a speller, grade, language, and level to get started.</p></div></div>
                 <div class="form-grid">
                   <label id="practice-participant-field">Who's practicing?<select id="practice-participant"></select></label>
+                  <label>Language<select id="practice-language"><option value="en">English</option><option value="ar">Arabic</option></select></label>
+                  <label>Grade level<select id="practice-grade"><option value="any">Any grade</option><option value="1">Grade 1</option><option value="2">Grade 2</option><option value="3">Grade 3</option><option value="4">Grade 4</option><option value="5">Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select></label>
                   <label>Word difficulty<select id="practice-difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option><option value="any">Surprise me</option></select></label>
                   <label>Words in this session<select id="practice-length"><option value="5">5 words</option><option value="10">10 words</option><option value="15">15 words</option></select></label>
                 </div>
@@ -202,15 +204,16 @@
         <section class="view" id="view-words">
           <div class="page-title-row">
             <div><div class="eyebrow"><span class="sparkle">✦</span> SHARED WORD LIBRARY</div><h1>Manage your words.</h1><p class="lead">Add or remove words used in both practice and competitions.</p></div>
-            <span id="word-count-chip" class="count-chip">36 words</span>
+            <span id="word-count-chip" class="count-chip">108 words</span>
           </div>
           <div class="word-bank-layout">
             <section class="panel word-form-panel">
               <span class="eyebrow">ADD TO THE LIBRARY</span>
               <h2>Add a word</h2>
-              <p>Choose the grade and difficulty so it appears in the right practice and competition pools.</p>
+              <p>Choose the language, grade, and difficulty so the word appears in the right practice and competition pools.</p>
               <form id="word-form">
-                <label>Word spelling<input id="new-word-spelling" type="text" required maxlength="50" autocomplete="off" placeholder="e.g. sunflower"></label>
+                <label>Word spelling<input id="new-word-spelling" type="text" dir="auto" required maxlength="50" autocomplete="off" placeholder="e.g. sunflower or كِتَاب"></label>
+                <label>Language<select id="new-word-language"><option value="en">English</option><option value="ar">Arabic</option></select></label>
                 <div class="word-meta-fields">
                   <label>Grade<select id="new-word-grade"><option value="1">Grade 1</option><option value="2">Grade 2</option><option value="3">Grade 3</option><option value="4" selected>Grade 4</option><option value="5">Grade 5</option><option value="6">Grade 6</option><option value="7">Grade 7</option><option value="8">Grade 8</option><option value="9">Grade 9</option><option value="10">Grade 10</option><option value="11">Grade 11</option><option value="12">Grade 12</option></select></label>
                   <label>Difficulty<select id="new-word-difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
@@ -221,7 +224,7 @@
             </section>
             <section class="panel word-bank-panel">
               <div class="panel-heading"><div><h2>Word bank</h2><p>Changes here are shared by practice and competitions.</p></div></div>
-              <div class="table-wrap"><table><thead><tr><th>WORD</th><th>GRADE</th><th>DIFFICULTY</th><th>ACTION</th></tr></thead><tbody id="word-table"></tbody></table></div>
+              <div class="table-wrap"><table><thead><tr><th>WORD</th><th>LANGUAGE</th><th>GRADE</th><th>DIFFICULTY</th><th>ACTION</th></tr></thead><tbody id="word-table"></tbody></table></div>
             </section>
           </div>
         </section>
@@ -290,6 +293,6 @@
     </dialog>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase-config.js"></script>
-    <script src="app.js?v=student-roster-grades-1"></script>
+    <script src="app.js?v=bilingual-words-1"></script>
   </body>
 </html>
