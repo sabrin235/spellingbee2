@@ -406,6 +406,7 @@ function getWordLanguage(word) {
 }
 
 function wordLanguageLabel(language) {
+  if (language === "mixed") return "Mixed English & Arabic";
   return language === "ar" ? "Arabic" : "English";
 }
 
@@ -882,6 +883,7 @@ function renderPracticeView() {
   const previous = select.value;
   const gradeSelect = $("#practice-grade");
   const previousGrade = gradeSelect.value;
+  const gradeWasInitialized = gradeSelect.dataset.initialized === "true";
   const participants = currentUser?.role === "student"
     ? state.participants.filter(person => person.id === currentUser.participantId)
     : state.participants;
@@ -895,10 +897,11 @@ function renderPracticeView() {
     gradeSelect.disabled = true;
   } else {
     gradeSelect.disabled = false;
-    gradeSelect.value = Array.from(gradeSelect.options).some(option => option.value === previousGrade)
+    gradeSelect.value = gradeWasInitialized && Array.from(gradeSelect.options).some(option => option.value === previousGrade)
       ? previousGrade
       : selectedParticipant?.grade || "any";
   }
+  gradeSelect.dataset.initialized = "true";
   $("#practice-participant-field").classList.toggle("hidden", currentUser?.role === "student");
   $("#practice-setup").classList.toggle("hidden", Boolean(practiceRun));
   $("#practice-play").classList.toggle("hidden", !practiceRun);
@@ -923,15 +926,35 @@ function pickWords({ difficulty, count, excludeIds = [], language = "en", grade 
   const excluded = new Set(excludeIds);
   const eligible = state.words.filter(word =>
     (difficulty === "any" || word.difficulty === difficulty) &&
-    getWordLanguage(word) === language &&
+    (language === "mixed" || getWordLanguage(word) === language) &&
     (grade === "any" || String(word.grade) === String(grade)) &&
     !excluded.has(word.id)
   );
-  for (let i = eligible.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [eligible[i], eligible[j]] = [eligible[j], eligible[i]];
+  const shuffle = words => {
+    for (let i = words.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [words[i], words[j]] = [words[j], words[i]];
+    }
+  };
+  shuffle(eligible);
+  if (language !== "mixed") return eligible.slice(0, count);
+
+  const englishWords = eligible.filter(word => getWordLanguage(word) === "en");
+  const arabicWords = eligible.filter(word => getWordLanguage(word) === "ar");
+  const mixedWords = [];
+  let nextLanguage = Math.random() < 0.5 ? "en" : "ar";
+  while (englishWords.length || arabicWords.length) {
+    const preferredWords = nextLanguage === "en" ? englishWords : arabicWords;
+    const alternateWords = nextLanguage === "en" ? arabicWords : englishWords;
+    if (preferredWords.length) {
+      mixedWords.push(preferredWords.pop());
+      nextLanguage = nextLanguage === "en" ? "ar" : "en";
+    } else if (alternateWords.length) {
+      mixedWords.push(alternateWords.pop());
+      nextLanguage = nextLanguage === "en" ? "ar" : "en";
+    }
   }
-  return eligible.slice(0, count);
+  return mixedWords.slice(0, count);
 }
 
 function startPractice() {
@@ -1042,6 +1065,16 @@ function getCompetitionGradeFilter(gradeLabel) {
   return match ? match[1] : "any";
 }
 
+function getNextCompetitionWordLanguage(competition) {
+  if (competition.language !== "mixed") return competition.language || "en";
+  const counts = { en: 0, ar: 0 };
+  competition.usedWordIds.forEach(wordId => {
+    const word = state.words.find(item => item.id === wordId);
+    if (word) counts[getWordLanguage(word)]++;
+  });
+  return counts.en <= counts.ar ? "en" : "ar";
+}
+
 function currentEntry() {
   const competition = state.competition;
   if (!competition || competition.status !== "live") return null;
@@ -1104,13 +1137,16 @@ function completeCompetition(competition, declareWinner) {
 
 async function nextWord() {
   const competition = state.competition;
-  const word = pickWords({
+  const filters = {
     difficulty: competition.difficulty,
     count: 1,
     excludeIds: competition.usedWordIds,
-    language: competition.language || "en",
     grade: getCompetitionGradeFilter(competition.grade)
-  })[0];
+  };
+  let word = pickWords({ ...filters, language: getNextCompetitionWordLanguage(competition) })[0];
+  if (!word && competition.language === "mixed") {
+    word = pickWords({ ...filters, language: "mixed" })[0];
+  }
   if (!word) {
     competition.currentWordId = null;
     if (!await persist()) return null;
@@ -1135,7 +1171,7 @@ async function startCompetition() {
   const grade = getCompetitionGradeFilter(competition.grade);
   if (!state.words.some(word =>
     (competition.difficulty === "any" || word.difficulty === competition.difficulty) &&
-    getWordLanguage(word) === (competition.language || "en") &&
+    (competition.language === "mixed" || getWordLanguage(word) === (competition.language || "en")) &&
     (grade === "any" || String(word.grade) === grade)
   )) {
     return showToast(`There are no ${wordLanguageLabel(competition.language || "en")} words for this grade and difficulty. Ask an admin or organizer to add words before starting.`);
@@ -1191,12 +1227,14 @@ async function reuseWordsForCompetition() {
   const competition = state.competition;
   if (!competition || competition.status !== "live") return;
   if (competition.currentWordId) return showToast("A word is already prepared for this turn.");
-  const word = pickWords({
+  const reuseFilters = {
     difficulty: competition.difficulty,
     count: 1,
-    language: competition.language || "en",
     grade: getCompetitionGradeFilter(competition.grade)
-  })[0];
+  };
+  const preferredLanguage = getNextCompetitionWordLanguage(competition);
+  const word = pickWords({ ...reuseFilters, language: preferredLanguage })[0]
+    || (competition.language === "mixed" ? pickWords({ ...reuseFilters, language: "mixed" })[0] : null);
   if (!word) return showToast("The word bank is empty. Add words or end this competition.");
   competition.currentWordId = word.id;
   competition.attempts.push({
@@ -1320,7 +1358,7 @@ function renderCompetitionSetup() {
       <form id="competition-form">
         <label>Competition title<input id="competition-title" required maxlength="60" placeholder="e.g. Friday Spelling Bee"></label>
         <label>Grade level<select id="competition-grade"><option>Mixed grades</option>${Array.from({ length: 12 }, (_, index) => index + 1).map(grade => `<option>Grade ${grade}</option>`).join("")}</select></label>
-        <label>Word language<select id="competition-language"><option value="en">English</option><option value="ar">Arabic</option></select></label>
+        <label>Word language<select id="competition-language"><option value="en">English</option><option value="ar">Arabic</option><option value="mixed">Mix English &amp; Arabic</option></select></label>
         <label>Word difficulty<select id="competition-difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option><option value="any">All levels</option></select></label>
         <label>Choose spellers (minimum 2)</label><div class="checkbox-list" id="competition-participants">${participants || `<span>No participants yet. Add spellers first.</span>`}</div>
         <button class="primary-button" type="submit">Create competition <span>→</span></button>

@@ -18,8 +18,8 @@ A no-install spelling practice and competition app for the Thanksgiving Weekend 
 
 5. Serve this folder with any static file server and open `index.html`.
 6. The migrations seed the database with twelve fictional roster participants, one per grade from 1 through 12, and a bilingual word bank with English and Arabic words for every grade and difficulty. These sample spellers are not sign-in accounts.
-7. Use **Practice** to choose a speller, grade, language, difficulty, and session length. Students practice at their linked grade. Submit each spelling to see feedback and a score; Arabic answers are checked without requiring vowel marks.
-8. Use **Competition** to create a bee, select participants, grade, language, and word level. Start it, hear the judge-only word read aloud in the selected language, then record each answer. Use **Hear English word aloud** or **Hear Arabic word aloud** to replay it.
+7. Use **Practice** to choose a speller, grade, language (English, Arabic, or a balanced mix), difficulty, and session length. Students practice at their linked grade. Submit each spelling to see feedback and a score; Arabic answers are checked without requiring vowel marks.
+8. Use **Competition** to create a bee, select participants, grade, language (English, Arabic, or a balanced mix), and word level. Mixed sessions alternate languages when both pools have words. Start it, hear the judge-only word read aloud in that word's language, then record each answer. Use **Hear English word aloud** or **Hear Arabic word aloud** to replay it.
 9. Admins and organizers can use **Words** to add or remove words for both practice and future competitions. Word changes are paused during a live competition.
 10. Continue regular rounds until one speller remains. That speller earns 1st place; 2nd and 3rd place are ranked by fewest mistakes, then most correct answers, then later elimination. There is no extra final word. Open the app in another browser to confirm it loads the same Supabase workspace.
 
@@ -34,7 +34,7 @@ The app is published from the `main` branch root at <https://sabrin235.github.io
 ## Implemented challenge requirements
 
 - **A01–A03:** Create participants with name, grade 1–12, and unique ID; register them; display ready, active, eliminated, and winner states. The demo roster includes one fictional participant per grade.
-- **B01–B03:** Includes an English and Arabic word pool for each grade 1–12 and difficulty, chooses from the configured grade/language/difficulty, and avoids repeated words in a competition.
+- **B01–B03:** Includes an English and Arabic word pool for each grade 1–12 and difficulty, chooses from the configured grade/language/difficulty, supports balanced mixed-language sessions, and avoids repeated words in a competition.
 - **C01–C03:** Start a practice session, accept typed spellings, provide correct/incorrect feedback, and calculate the session score.
 - **D01–D03:** Create a titled competition for mixed grades or any grade from 1–12, register at least two participants, start the bee, and display its round.
 - **E01–E05:** Show the current participant and judge-only word, record one result per turn, advance in visible roster order, eliminate after one miss, and end when one speller remains. Final placements are 1st, 2nd, and 3rd by fewest mistakes, then most correct answers, then later elimination; no extra final word is asked.
